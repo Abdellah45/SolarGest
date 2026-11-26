@@ -1,0 +1,153 @@
+.login {
+  display: flex;
+  min-height: 100vh;
+  background: #eef1fa;
+}
+
+/* Partie gauche */
+.visuel {
+  width: 48%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 5vh 4vw 6vh;
+  background:
+    linear-gradient(
+      rgba(255, 255, 255, 0.75),
+      rgba(255, 255, 255, 0.25) 35%,
+      transparent 55%,
+      rgba(0, 0, 0, 0.65)
+    ),
+    url("../assets/solar.jpeg") center / cover;
+  clip-path: ellipse(100% 120% at 0% 50%);
+}
+
+.visuel > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.marque .logo {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+}
+
+.sous-titre {
+  color: #152c52;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.slogan {
+  border-left: 4px solid #f5b02e;
+  padding-left: 18px;
+  color: white;
+  font-size: 1.3rem;
+  line-height: 1.4;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* Partie droite */
+.zone-formulaire {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.carte {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 32px 32px;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 10px 35px rgba(21, 44, 82, 0.12);
+}
+
+.carte .logo {
+  width: 210px;
+  max-width: 100%;
+}
+
+.titre {
+  color: #697391;
+  font-size: 1.2rem;
+}
+
+.champ {
+  width: 100%;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  border: 1px solid #cdd2e0;
+  border-radius: 10px;
+  color: #5d6785;
+  font-size: 1.3rem;
+}
+
+.champ:focus-within {
+  border-color: #f5a000;
+}
+
+.champ input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+}
+
+.oeil {
+  display: flex;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.bouton,
+.erreur {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+}
+
+.bouton {
+  justify-content: center;
+  margin-top: 8px;
+  border: none;
+  background: #152c52;
+  color: white;
+  cursor: pointer;
+}
+
+.bouton:hover {
+  background: #203f72;
+}
+
+.erreur {
+  padding: 0 16px;
+  border: 1px solid #f5b5ba;
+  background: #fde8ea;
+  color: #c4121f;
+}
+
+@media (max-width: 850px) {
+  .visuel {
+    display: none;
+  }
+}
