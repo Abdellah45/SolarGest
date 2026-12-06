@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light;
+
+  /* Palette SolarGest */
+  --sg-navy: #152c52;
+  --sg-navy-hover: #203f72;
+  --sg-navy-dark: #0f2140;
+  --sg-amber: #f5a000;
+  --sg-amber-soft: #f5b02e;
+  --sg-amber-bg: #fef3c7;
+  --sg-amber-text: #b45309;
+
+  --sg-bg: #eef1fa;
+  --sg-surface: #ffffff;
+  --sg-surface-muted: #f7f9fd;
+  --sg-border: #cdd2e0;
+  --sg-border-light: #e4e8f2;
+
+  --sg-text: #152c52;
+  --sg-text-secondary: #5d6785;
+  --sg-text-muted: #697391;
+
+  --sg-success-bg: #e7f7ee;
+  --sg-success-text: #15803d;
+  --sg-success-border: #a7e3bf;
+
+  --sg-danger-bg: #fde8ea;
+  --sg-danger-text: #c4121f;
+  --sg-danger-border: #f5b5ba;
+
+  --sg-info-bg: #e8f0fe;
+  --sg-info-text: #1d4ed8;
+
+  /* Rayons & Ombres */
+  --sg-radius-sm: 8px;
+  --sg-radius-md: 12px;
+  --sg-radius-lg: 18px;
+  --sg-shadow-card: 0 10px 30px rgba(21, 44, 82, 0.08);
+  --sg-shadow-sm: 0 2px 8px rgba(21, 44, 82, 0.06);
+
+  /* Layout */
+  --sg-sidebar-width: 260px;
+  --sg-topbar-height: 74px;
+}
