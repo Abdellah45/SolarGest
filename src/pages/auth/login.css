@@ -53,6 +53,8 @@
 /* Partie droite */
 .zone-formulaire {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,6 +63,7 @@
 
 .carte {
   width: 100%;
+  min-width: 0;
   max-width: 440px;
   display: flex;
   flex-direction: column;
@@ -84,6 +87,7 @@
 
 .champ {
   width: 100%;
+  min-width: 0;
   height: 54px;
   display: flex;
   align-items: center;
@@ -101,6 +105,7 @@
 
 .champ input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   border: none;
   outline: none;
@@ -158,5 +163,15 @@
 @media (max-width: 850px) {
   .visuel {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .zone-formulaire {
+    padding: 16px;
+  }
+
+  .carte {
+    padding: 22px 18px 26px;
   }
 }

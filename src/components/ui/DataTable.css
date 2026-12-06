@@ -88,9 +88,16 @@
 
 .sg-search-box {
   position: relative;
-  min-width: 220px;
+  min-width: 200px;
   flex: 1;
   max-width: 340px;
+}
+
+@media (max-width: 480px) {
+  .sg-search-box {
+    min-width: 100%;
+    max-width: 100%;
+  }
 }
 
 .sg-search-box svg {
