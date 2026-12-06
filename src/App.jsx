@@ -9,6 +9,13 @@ import { getHomePathForRole, useAuth } from "./context/authContext";
 import AccountPage from "./pages/auth/AccountPage";
 import ChangePasswordPage from "./pages/auth/ChangePasswordPage";
 import LoginPage from "./pages/auth/LoginPage";
+import CentraleDetailPage from "./pages/admin/CentraleDetailPage";
+import CentralesPage from "./pages/admin/CentralesPage";
+import ClientDetailPage from "./pages/admin/ClientDetailPage";
+import ClientsPage from "./pages/admin/ClientsPage";
+import ContratDetailPage from "./pages/admin/ContratDetailPage";
+import ContratsPage from "./pages/admin/ContratsPage";
+import EquipementsPage from "./pages/admin/EquipementsPage";
 
 function RootRedirect() {
   const { isAuthenticated, user, loading } = useAuth();
@@ -42,10 +49,13 @@ export default function App() {
 
           <Route element={<RoleRoute allowedRoles={["ADMINISTRATEUR"]} />}>
             <Route path="/admin/tableau-de-bord" element={<PlaceholderPage title="Tableau de bord" />} />
-            <Route path="/admin/clients" element={<PlaceholderPage title="Clients" />} />
-            <Route path="/admin/centrales" element={<PlaceholderPage title="Centrales" />} />
-            <Route path="/admin/equipements" element={<PlaceholderPage title="Équipements" />} />
-            <Route path="/admin/contrats" element={<PlaceholderPage title="Contrats" />} />
+            <Route path="/admin/clients" element={<ClientsPage />} />
+            <Route path="/admin/clients/:clientId" element={<ClientDetailPage />} />
+            <Route path="/admin/centrales" element={<CentralesPage />} />
+            <Route path="/admin/centrales/:centraleId" element={<CentraleDetailPage />} />
+            <Route path="/admin/equipements" element={<EquipementsPage />} />
+            <Route path="/admin/contrats" element={<ContratsPage />} />
+            <Route path="/admin/contrats/:contratId" element={<ContratDetailPage />} />
             <Route path="/admin/releves" element={<PlaceholderPage title="Relevés de production" />} />
             <Route path="/admin/alertes" element={<PlaceholderPage title="Alertes" />} />
             <Route path="/admin/consommations" element={<PlaceholderPage title="Consommations" />} />
