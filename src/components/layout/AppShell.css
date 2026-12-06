@@ -1,0 +1,226 @@
+.sg-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--sg-bg);
+}
+
+.sg-sidebar {
+  width: var(--sg-sidebar-width);
+  flex-shrink: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(21, 44, 82, 0.98) 0%,
+      rgba(21, 44, 82, 0.96) 72%,
+      rgba(15, 33, 64, 0.78) 100%
+    ),
+    url("../../assets/solar.jpeg") bottom center / cover no-repeat;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 40;
+}
+
+.sg-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 16px;
+}
+
+.sg-sidebar-brand img {
+  width: 170px;
+  max-width: 100%;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
+.sg-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sg-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sg-nav-link-inner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.sg-nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.sg-nav-link.active {
+  background: var(--sg-amber);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(245, 160, 0, 0.35);
+}
+
+.sg-nav-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sg-sidebar-footer {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.sg-main-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sg-topbar {
+  min-height: var(--sg-topbar-height);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sg-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sg-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--sg-border);
+  background: #ffffff;
+  color: var(--sg-navy);
+  cursor: pointer;
+}
+
+.sg-page-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--sg-navy);
+  line-height: 1.2;
+}
+
+.sg-page-subtitle {
+  font-size: 0.88rem;
+  color: var(--sg-text-secondary);
+  margin-top: 2px;
+}
+
+.sg-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  background: #ffffff;
+  border: 1px solid var(--sg-border-light);
+  border-radius: 999px;
+  box-shadow: var(--sg-shadow-sm);
+}
+
+.sg-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sg-navy);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.sg-content {
+  padding: 0 28px 32px;
+  flex: 1;
+}
+
+.sg-sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .sg-menu-toggle {
+    display: inline-flex;
+  }
+
+  .sg-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .sg-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sg-sidebar-overlay.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 33, 64, 0.45);
+    z-index: 35;
+  }
+
+  .sg-topbar {
+    padding: 14px 16px;
+  }
+
+  .sg-content {
+    padding: 0 16px 24px;
+  }
+}
