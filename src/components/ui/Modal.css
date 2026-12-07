@@ -1,0 +1,53 @@
+.sg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 33, 64, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.sg-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--sg-surface);
+  border-radius: var(--sg-radius-lg);
+  box-shadow: 0 24px 60px rgba(15, 33, 64, 0.28);
+  padding: 24px;
+}
+
+.sg-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sg-modal-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--sg-navy);
+}
+
+.sg-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--sg-border-light);
+  background: transparent;
+  color: var(--sg-text-secondary);
+  cursor: pointer;
+}
+
+.sg-modal-close:hover {
+  background: var(--sg-surface-muted);
+  color: var(--sg-navy);
+}
