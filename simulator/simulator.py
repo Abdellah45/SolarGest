@@ -1,28 +1,52 @@
 #!/usr/bin/env python3
-"""SolarGest simulator: discovers registered inverters and sends production readings."""
+"""SolarGest continuous solar-production simulator.
+
+The simulator discovers registered inverters from Laravel and sends one
+hourly energy reading per inverter. By default, one simulated hour passes
+every 10 real seconds.
+"""
 
 import argparse
 import os
 import random
 import sys
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests
 
+
 TIMEZONE = ZoneInfo("Africa/Casablanca")
 DEFAULT_API_URL = "http://127.0.0.1:8000/api/v1/simulateur/releves"
 
+# Approximate hourly solar-production profile.
+# Values are relative production factors, not percentages.
+SOLAR_PROFILE = {
+    6: 0.05,
+    7: 0.15,
+    8: 0.35,
+    9: 0.65,
+    10: 0.95,
+    11: 1.20,
+    12: 1.35,
+    13: 1.30,
+    14: 1.15,
+    15: 0.95,
+    16: 0.70,
+    17: 0.35,
+    18: 0.05,
+}
 
-def build_timestamp(force_alert_window: bool) -> str:
-    now = datetime.now(TIMEZONE)
-    if force_alert_window:
-        # Backend evaluates alerts for local hours 10:00 <= hour < 16:00.
-        now = now.replace(hour=12)
-    return now.isoformat(timespec="seconds")
+
+def build_timestamp(simulated_time: datetime) -> str:
+    """Return an ISO-8601 timestamp with the Casablanca timezone."""
+    return simulated_time.isoformat(timespec="seconds")
 
 
-def discover_equipements(session: requests.Session, api_url: str) -> list[dict] | None:
+def discover_equipements(
+    session: requests.Session, api_url: str
+) -> list[dict] | None:
     """Fetch the current inverter list from Laravel; return None on API errors."""
     equipements_url = api_url.rsplit("/", 1)[0] + "/equipements"
 
@@ -44,7 +68,7 @@ def discover_equipements(session: requests.Session, api_url: str) -> list[dict] 
         )
         print(f"        {body.get('message', response.text)}")
         if response.status_code == 401:
-            print("        Check SIMULATEUR_API_KEY in Laravel .env and in this terminal.")
+            print("        Check SIMULATEUR_API_KEY in Laravel .env and this terminal.")
         return None
 
     equipements = body.get("data") if isinstance(body, dict) else None
@@ -56,44 +80,83 @@ def discover_equipements(session: requests.Session, api_url: str) -> list[dict] 
     for equipement in equipements:
         if not isinstance(equipement, dict):
             continue
+
         numero_serie = equipement.get("numero_serie")
         seuil = equipement.get("seuil_production_faible_kwh")
+
         if not isinstance(numero_serie, str) or not numero_serie.strip():
             print("[WARNING] Ignoring an inverter without a serial number.")
             continue
+
         try:
             seuil = float(seuil)
         except (TypeError, ValueError):
             print(f"[WARNING] Ignoring {numero_serie}: invalid production threshold.")
             continue
-        valid_equipements.append({
-            "numero_serie": numero_serie,
-            "nom": equipement.get("nom") or numero_serie,
-            "seuil_production_faible_kwh": seuil,
-        })
+
+        if seuil < 0:
+            print(f"[WARNING] Ignoring {numero_serie}: negative production threshold.")
+            continue
+
+        valid_equipements.append(
+            {
+                "numero_serie": numero_serie,
+                "nom": equipement.get("nom") or numero_serie,
+                "seuil_production_faible_kwh": seuil,
+            }
+        )
 
     return valid_equipements
 
 
-def build_readings(equipements: list[dict], panne_numero_serie: str | None) -> list[dict]:
-    """Create one reading per discovered inverter.
+def production_for_hour(hour: int, threshold: float) -> float:
+    """Generate realistic synthetic energy for one simulated hour.
 
-    Normal readings are generated above each inverter's low-production threshold.
-    In panne mode, only the selected inverter reports zero production.
+    During the backend's alert window (10:00-15:59), normal readings are
+    deliberately kept above the plant threshold. Outside that window,
+    production follows the solar profile and can naturally be low or zero.
     """
+    factor = SOLAR_PROFILE.get(hour, 0.0)
+
+    if factor <= 0:
+        return 0.0
+
+    if 10 <= hour < 16:
+        # Keep normal production safely above the alert threshold.
+        energy = threshold + 2.0 + (6.0 * factor)
+        energy += random.uniform(-0.8, 0.8)
+    else:
+        # Morning/evening production is lower; these hours are outside
+        # the current backend alert-evaluation window.
+        energy = (threshold + 8.0) * factor
+        energy += random.uniform(-0.5, 0.5)
+
+    return round(max(0.0, energy), 2)
+
+
+def build_readings(
+    equipements: list[dict],
+    simulated_time: datetime,
+    panne_numero_serie: str | None,
+) -> list[dict]:
+    """Create one hourly reading per discovered inverter."""
     readings = []
 
     for equipement in equipements:
-        seuil = equipement["seuil_production_faible_kwh"]
-        energie = round(random.uniform(seuil + 2, seuil + 8), 2)
+        numero_serie = equipement["numero_serie"]
+        threshold = equipement["seuil_production_faible_kwh"]
 
-        if equipement["numero_serie"] == panne_numero_serie:
+        if numero_serie == panne_numero_serie:
             energie = 0.0
+        else:
+            energie = production_for_hour(simulated_time.hour, threshold)
 
-        readings.append({
-            "numero_serie": equipement["numero_serie"],
-            "energie_kwh": energie,
-        })
+        readings.append(
+            {
+                "numero_serie": numero_serie,
+                "energie_kwh": energie,
+            }
+        )
 
     return readings
 
@@ -104,6 +167,7 @@ def send_reading(
     timestamp: str,
     reading: dict,
 ) -> bool:
+    """Send one reading to Laravel."""
     payload = {
         "numero_serie": reading["numero_serie"],
         "horodatage": timestamp,
@@ -124,7 +188,7 @@ def send_reading(
     if response.status_code == 201:
         print(
             f"[OK] {reading['numero_serie']}: "
-            f"{reading['energie_kwh']} kWh saved"
+            f"{reading['energie_kwh']:.2f} kWh saved"
         )
         print(f"     Alert created: {'yes' if body.get('alerte_creee') else 'no'}")
         return True
@@ -136,33 +200,113 @@ def send_reading(
     print(f"         {body.get('message', response.text)}")
 
     if response.status_code == 409:
-        print("         This reading already exists. Run again with a new timestamp.")
+        print("         This timestamp already exists for this inverter.")
     elif response.status_code == 404:
         print("         The inverter may have been removed since discovery.")
     elif response.status_code == 401:
-        print("         Check SIMULATEUR_API_KEY in Laravel .env and in this terminal.")
+        print("         Check SIMULATEUR_API_KEY in Laravel .env and this terminal.")
 
     return False
 
 
+def run_cycle(
+    session: requests.Session,
+    api_url: str,
+    simulated_time: datetime,
+    mode: str,
+    panne_numero_serie: str | None,
+) -> tuple[int, int] | None:
+    """Discover inverters and submit the readings for one simulated hour.
+
+    Return None when discovery fails, otherwise return (accepted, attempted).
+    """
+    timestamp = build_timestamp(simulated_time)
+    print()
+    print("=" * 64)
+    print(f"Simulated time: {timestamp}")
+    print("Discovering registered inverters...")
+
+    equipements = discover_equipements(session, api_url)
+    if equipements is None:
+        print("[WARNING] This cycle could not be completed.")
+        return None
+
+    if not equipements:
+        print("[INFO] No inverters are registered. Will check again next cycle.")
+        return 0, 0
+
+    if mode == "panne":
+        known_serials = [item["numero_serie"] for item in equipements]
+        if panne_numero_serie not in known_serials:
+            print(
+                f"[WARNING] {panne_numero_serie} is not registered yet. "
+                "No failure will be simulated for this cycle."
+            )
+
+    readings = build_readings(
+        equipements,
+        simulated_time,
+        panne_numero_serie if mode == "panne" else None,
+    )
+
+    print(f"Found {len(equipements)} inverter(s):")
+    for equipement, reading in zip(equipements, readings):
+        print(
+            f"  - {equipement['numero_serie']} "
+            f"({equipement['nom']}): {reading['energie_kwh']:.2f} kWh"
+        )
+
+    accepted = 0
+    attempted = 0
+
+    for reading in readings:
+        attempted += 1
+        if send_reading(session, api_url, timestamp, reading):
+            accepted += 1
+
+    print("-" * 64)
+    print(f"Cycle result: {accepted}/{attempted} readings accepted.")
+    return accepted, attempted
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Discover SolarGest inverters and send demo production readings."
+        description=(
+            "Continuously simulate SolarGest inverter production. "
+            "Default: one simulated hour every 10 seconds."
+        )
     )
     parser.add_argument(
         "--mode",
         choices=("normal", "panne"),
         default="normal",
-        help="normal: generate production above the threshold; panne: simulate zero production",
+        help="normal production, or zero production for one selected inverter",
     )
     parser.add_argument(
         "--numero-serie",
-        help="Inverter serial number to put in panne mode (required with --mode panne)",
+        help="Inverter serial number to put in panne mode",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=10.0,
+        help="Real seconds between simulated hourly readings (default: 10)",
+    )
+    parser.add_argument(
+        "--start-hour",
+        type=int,
+        default=None,
+        help="Hour (0-23) at which the simulation starts; default: 9",
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Send one cycle and exit instead of running continuously",
     )
     parser.add_argument(
         "--heure-alerte",
         action="store_true",
-        help="Use 12:xx Casablanca time so backend alert rules are evaluated",
+        help="Compatibility option: start at 12:xx so alert rules are evaluated",
     )
     args = parser.parse_args()
 
@@ -170,63 +314,84 @@ def main() -> int:
         parser.error("--numero-serie is required when --mode panne is selected.")
     if args.mode == "normal" and args.numero_serie:
         parser.error("--numero-serie can only be used with --mode panne.")
+    if args.interval <= 0:
+        parser.error("--interval must be greater than zero.")
+    if args.start_hour is not None and not 0 <= args.start_hour <= 23:
+        parser.error("--start-hour must be between 0 and 23.")
+    if args.heure_alerte and args.start_hour is not None:
+        parser.error("Use either --heure-alerte or --start-hour, not both.")
 
     api_key = os.getenv("SIMULATEUR_API_KEY")
     if not api_key:
         print("[ERROR] SIMULATEUR_API_KEY is not set in this terminal.")
-        print("Export the same key that you configured in back_end/.env.")
+        print("Export the same key configured in back_end/.env.")
         return 1
 
     api_url = os.getenv("SIMULATEUR_API_URL", DEFAULT_API_URL).rstrip("/")
-    timestamp = build_timestamp(args.heure_alerte)
 
-    session = requests.Session()
-    session.headers.update({
-        "X-API-Key": api_key,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-    })
-
-    print("SolarGest - simulator")
-    print(f"API: {api_url}")
-    print(f"Mode: {args.mode}")
-    print(f"Timestamp (Casablanca): {timestamp}")
-    print("Retrieving registered inverters...")
-
-    equipements = discover_equipements(session, api_url)
-    if equipements is None:
-        return 1
-    if not equipements:
-        print("[INFO] No inverters are registered. Nothing to send.")
-        return 0
-
-    known_serials = [item["numero_serie"] for item in equipements]
-    if args.mode == "panne" and args.numero_serie not in known_serials:
-        print(f"[ERROR] Inverter {args.numero_serie} was not found.")
-        print(f"        Available serial numbers: {', '.join(known_serials)}")
-        return 1
-
-    readings = build_readings(
-        equipements,
-        args.numero_serie if args.mode == "panne" else None,
+    start_hour = (
+        12 if args.heure_alerte
+        else args.start_hour if args.start_hour is not None
+        else 9
     )
 
-    print(f"Found {len(equipements)} inverter(s):")
-    for equipement, reading in zip(equipements, readings):
-        print(
-            f"  - {equipement['numero_serie']} ({equipement['nom']}): "
-            f"{reading['energie_kwh']} kWh"
-        )
-    print("-" * 56)
+    # Keep today's date and current minute/second, but choose a useful
+    # starting hour for the demonstration. Each later cycle advances by
+    # exactly one simulated hour.
+    now = datetime.now(TIMEZONE)
+    simulated_time = now.replace(hour=start_hour, microsecond=0)
 
-    results = [
-        send_reading(session, api_url, timestamp, reading)
-        for reading in readings
-    ]
+    session = requests.Session()
+    session.headers.update(
+        {
+            "X-API-Key": api_key,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+    )
 
-    print("-" * 56)
-    print(f"Result: {sum(results)}/{len(results)} readings accepted.")
-    return 0 if all(results) else 1
+    print("SolarGest - continuous simulator")
+    print(f"API: {api_url}")
+    print(f"Mode: {args.mode}")
+    if args.mode == "panne":
+        print(f"Failure target: {args.numero_serie}")
+    print(f"Start time (Casablanca): {build_timestamp(simulated_time)}")
+    print(f"Simulation speed: 1 simulated hour every {args.interval:g} real seconds")
+    print("Inverters are rediscovered on every cycle.")
+    print("Press Ctrl+C to stop.")
+
+    cycle_number = 0
+
+    try:
+        while True:
+            cycle_number += 1
+            result = run_cycle(
+                session,
+                api_url,
+                simulated_time,
+                args.mode,
+                args.numero_serie,
+            )
+
+            if args.once:
+                if result is None:
+                    return 1
+                accepted, attempted = result
+                return 0 if accepted == attempted else 1
+
+            simulated_time += timedelta(hours=1)
+            print(
+                f"Next cycle in {args.interval:g} seconds "
+                               f"(cycle {cycle_number} complete)..."
+            )
+            time.sleep(args.interval)
+
+    except KeyboardInterrupt:
+        print()
+        print("Simulator stopped by user.")
+        return 0
+    finally:
+        session.close()
 
 
 if __name__ == "__main__":
