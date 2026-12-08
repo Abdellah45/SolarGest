@@ -4,9 +4,12 @@ namespace App\Services;
 
 use App\Enums\StatutAlerte;
 use App\Enums\TypeAlerte;
+use App\Exceptions\ApiException;
 use App\Models\Alerte;
 use App\Models\Equipement;
 use App\Models\Releve;
+use App\Models\User;
+use Illuminate\Support\Collection;
 
 class AlerteService
 {
@@ -51,5 +54,33 @@ class AlerteService
             'statut' => StatutAlerte::NON_TRAITEE,
             'date_creation' => now(),
         ]);
+    }
+
+    /** @return Collection<int, Alerte> newest first */
+    public function lister(?string $statut = null): Collection
+    {
+        return Alerte::with('equipement.centrale')
+            ->when($statut, fn ($query) => $query->where('statut', $statut))
+            ->orderByDesc('date_creation')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /** Marks an alert as treated by the connected administrator. 409 if it is already treated. */
+    public function traiter(Alerte $alerte, User $admin): Alerte
+    {
+        $modifiees = Alerte::where('id', $alerte->id)
+            ->where('statut', StatutAlerte::NON_TRAITEE->value)
+            ->update([
+                'statut' => StatutAlerte::TRAITEE->value,
+                'date_traitement' => now(),
+                'traitee_par' => $admin->id,
+            ]);
+
+        if ($modifiees === 0) {
+            throw new ApiException(409, 'ALERTE_DEJA_TRAITEE', 'Cette alerte a déjà été traitée.');
+        }
+
+        return $alerte->refresh()->load('equipement.centrale');
     }
 }

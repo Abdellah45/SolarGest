@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AlerteController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CentraleController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
+use App\Http\Controllers\Api\V1\ReleveController;
 use App\Http\Controllers\Api\V1\SimulateurController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,7 +36,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('contrats', [ContratController::class, 'index']);
             Route::post('contrats', [ContratController::class, 'store']);
             Route::patch('contrats/{contrat}', [ContratController::class, 'update']);
-            // [P10+] more administrator routes are added here
+            Route::get('centrales/{centrale}/releves', [ReleveController::class, 'parCentrale']);
+
+            Route::get('alertes', [AlerteController::class, 'index']);
+            Route::post('alertes/{alerte}/traitement', [AlerteController::class, 'traiter']);
+            // [P11+] more administrator routes are added here
         });
 
         // Client only

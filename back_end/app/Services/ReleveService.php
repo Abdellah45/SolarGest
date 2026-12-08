@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Centrale;
 use App\Models\Equipement;
 use App\Models\Releve;
+use App\Support\Periode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ReleveService
@@ -46,6 +49,23 @@ class ReleveService
         } catch (UniqueConstraintViolationException) {
             throw $this->doublon();
         }
+    }
+
+    /**
+     * Readings of all the inverters of a plant for the days du..au (inclusive, Africa/Casablanca),
+     * newest first.
+     *
+     * @return Collection<int, Releve>
+     */
+    public function listerParCentrale(Centrale $centrale, string $du, string $au): Collection
+    {
+        return Releve::with('equipement:id,nom,numero_serie')
+            ->whereIn('equipement_id', $centrale->equipements()->select('id'))
+            ->where('horodatage', '>=', Periode::debutUtc($du))
+            ->where('horodatage', '<', Periode::finExclueUtc($au))
+            ->orderByDesc('horodatage')
+            ->orderByDesc('id')
+            ->get();
     }
 
     private function doublon(): ApiException
