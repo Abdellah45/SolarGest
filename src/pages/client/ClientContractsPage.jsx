@@ -18,10 +18,11 @@ export default function ClientContractsPage() {
     () => [
       { key: "reference", label: "Référence", sortable: true },
       {
-        key: "centrale_id",
+        key: "centrale",
         label: "Centrale associée",
         sortable: true,
-        render: (r) => r.centrale_nom || `Centrale #${r.centrale_id}`,
+        sortValue: (r) => r.centrale.nom,
+        render: (r) => r.centrale.nom,
       },
       {
         key: "date_debut",

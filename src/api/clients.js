@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 
 export async function listClients() {
   const res = await apiRequest("/clients");
-  return res?.data || [];
+  return res.data;
 }
 
 export function createClient(payload) {

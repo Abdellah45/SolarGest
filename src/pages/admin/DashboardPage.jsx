@@ -11,7 +11,6 @@ import {
 import { listAlertes, treatAlerte } from "../../api/alertes";
 import { listCentrales } from "../../api/centrales";
 import { getDashboard } from "../../api/dashboard";
-import { listEquipements } from "../../api/equipements";
 import BarChart from "../../components/charts/BarChart";
 import AlertBanner from "../../components/ui/AlertBanner";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -32,7 +31,6 @@ export default function DashboardPage() {
   const [au, setAu] = useState(defaults.au);
   const [dashboard, setDashboard] = useState(null);
   const [alertes, setAlertes] = useState([]);
-  const [equipements, setEquipements] = useState([]);
   const [centrales, setCentrales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,15 +42,13 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [dash, alList, eqList, ceList] = await Promise.all([
+      const [dash, alList, ceList] = await Promise.all([
         getDashboard({ du: fromDate, au: toDate }),
         listAlertes("NON_TRAITEE"),
-        listEquipements(),
         listCentrales(),
       ]);
       setDashboard(dash);
       setAlertes(alList);
-      setEquipements(eqList);
       setCentrales(ceList);
     } catch (err) {
       setError(err?.message || fr.common.erreurInattendue);
@@ -66,14 +62,12 @@ export default function DashboardPage() {
     Promise.all([
       getDashboard({ du: defaults.du, au: defaults.au }),
       listAlertes("NON_TRAITEE"),
-      listEquipements(),
       listCentrales(),
     ])
-      .then(([dash, alList, eqList, ceList]) => {
+      .then(([dash, alList, ceList]) => {
         if (!active) return;
         setDashboard(dash);
         setAlertes(alList);
-        setEquipements(eqList);
         setCentrales(ceList);
         setError("");
       })
@@ -88,15 +82,6 @@ export default function DashboardPage() {
       active = false;
     };
   }, [defaults.au, defaults.du]);
-
-  const equipementsById = useMemo(
-    () => new Map(equipements.map((eq) => [eq.id, eq])),
-    [equipements]
-  );
-  const centralesById = useMemo(
-    () => new Map(centrales.map((c) => [c.id, c])),
-    [centrales]
-  );
 
   const productionItems = useMemo(
     () =>
@@ -137,18 +122,14 @@ export default function DashboardPage() {
     () => [
       { key: "type", label: "Type", render: (r) => <StatusBadge value={r.type} /> },
       {
-        key: "equipement_id",
+        key: "equipement",
         label: "Équipement",
-        render: (r) => equipementsById.get(r.equipement_id)?.nom || `Équipement #${r.equipement_id}`,
+        render: (r) => r.equipement.nom,
       },
       {
         key: "centrale",
         label: "Centrale",
-        render: (r) => {
-          const eq = equipementsById.get(r.equipement_id);
-          if (!eq) return "—";
-          return centralesById.get(eq.centrale_id)?.nom || `Centrale #${eq.centrale_id}`;
-        },
+        render: (r) => r.centrale.nom,
       },
       {
         key: "date_creation",
@@ -170,7 +151,7 @@ export default function DashboardPage() {
         ),
       },
     ],
-    [equipementsById, centralesById]
+    []
   );
 
   return (

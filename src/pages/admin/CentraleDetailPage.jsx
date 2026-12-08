@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { MdArrowBack, MdBolt, MdEdit, MdTimeline } from "react-icons/md";
 import { listCentrales, updateCentrale } from "../../api/centrales";
 import { extractFieldErrors } from "../../api/client";
-import { listClients } from "../../api/clients";
 import { listContrats } from "../../api/contrats";
 import { listEquipements } from "../../api/equipements";
 import AlertBanner from "../../components/ui/AlertBanner";
@@ -19,17 +18,16 @@ export default function CentraleDetailPage() {
   const idNum = Number(centraleId);
 
   const fetchAll = useCallback(async () => {
-    const [centrales, equipements, contrats, clients] = await Promise.all([
+    const [centrales, equipements, contrats] = await Promise.all([
       listCentrales(),
       listEquipements(),
       listContrats(),
-      listClients(),
     ]);
-    return { centrales, equipements, contrats, clients };
+    return { centrales, equipements, contrats };
   }, []);
 
   const { data, loading, error, execute: reload } = useAsync(fetchAll, {
-    initialData: { centrales: [], equipements: [], contrats: [], clients: [] },
+    initialData: { centrales: [], equipements: [], contrats: [] },
   });
 
   const centrale = useMemo(
@@ -37,19 +35,13 @@ export default function CentraleDetailPage() {
     [data.centrales, idNum]
   );
 
-  const clientsById = useMemo(() => {
-    const map = new Map();
-    data.clients.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.clients]);
-
   const plantEquipements = useMemo(
-    () => data.equipements.filter((eq) => eq.centrale_id === idNum),
+    () => data.equipements.filter((eq) => eq.centrale.id === idNum),
     [data.equipements, idNum]
   );
 
   const plantContrats = useMemo(
-    () => data.contrats.filter((ct) => ct.centrale_id === idNum),
+    () => data.contrats.filter((ct) => ct.centrale.id === idNum),
     [data.contrats, idNum]
   );
 
@@ -130,11 +122,11 @@ export default function CentraleDetailPage() {
     () => [
       { key: "reference", label: "Référence", sortable: true },
       {
-        key: "client_id",
+        key: "client",
         label: "Client",
         sortable: true,
-        sortValue: (r) => clientsById.get(r.client_id)?.nom || `#${r.client_id}`,
-        render: (r) => clientsById.get(r.client_id)?.nom || `Client #${r.client_id}`,
+        sortValue: (r) => r.client.nom,
+        render: (r) => r.client.nom,
       },
       { key: "date_debut", label: "Début", sortable: true, render: (r) => formatDate(r.date_debut) },
       { key: "date_fin", label: "Fin", sortable: true, render: (r) => formatDate(r.date_fin) },
@@ -148,7 +140,7 @@ export default function CentraleDetailPage() {
         ),
       },
     ],
-    [clientsById]
+    []
   );
 
   if (loading && !centrale) {

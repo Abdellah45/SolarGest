@@ -4,7 +4,7 @@ export async function listAlertes(statut) {
   const res = await apiRequest("/alertes", {
     params: statut ? { statut } : undefined,
   });
-  return res?.data || [];
+  return res.data;
 }
 
 export function treatAlerte(alerteId) {

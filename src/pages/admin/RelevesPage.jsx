@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MdNotificationsActive, MdSearch, MdTimeline } from "react-icons/md";
 import { listCentrales, listCentraleReleves } from "../../api/centrales";
-import { listEquipements } from "../../api/equipements";
 import AlertBanner from "../../components/ui/AlertBanner";
 import DataTable from "../../components/ui/DataTable";
 import KpiCard from "../../components/ui/KpiCard";
@@ -14,7 +13,6 @@ export default function RelevesPage() {
   const defaults = getDefaultMonthRange();
 
   const [centrales, setCentrales] = useState([]);
-  const [equipements, setEquipements] = useState([]);
   const [centraleId, setCentraleId] = useState(searchParams.get("centraleId") || "");
   const [du, setDu] = useState(defaults.du);
   const [au, setAu] = useState(defaults.au);
@@ -45,11 +43,10 @@ export default function RelevesPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listCentrales(), listEquipements()])
-      .then(([plants, equips]) => {
+    listCentrales()
+      .then((plants) => {
         if (!active) return;
         setCentrales(plants);
-        setEquipements(equips);
         const paramId = searchParams.get("centraleId");
         const initialId =
           paramId && plants.some((p) => String(p.id) === paramId)
@@ -74,12 +71,6 @@ export default function RelevesPage() {
     };
   }, [defaults.au, defaults.du, loadReleves, searchParams]);
 
-  const equipementsById = useMemo(() => {
-    const map = new Map();
-    equipements.forEach((eq) => map.set(eq.id, eq));
-    return map;
-  }, [equipements]);
-
   const totalProductionKwh = useMemo(
     () => releves.reduce((sum, r) => sum + (Number(r.energie_kwh) || 0), 0),
     [releves]
@@ -101,18 +92,18 @@ export default function RelevesPage() {
         render: (r) => formatDateTime(r.horodatage),
       },
       {
-        key: "equipement_id",
+        key: "equipement",
         label: "Onduleur",
         sortable: true,
-        sortValue: (r) => equipementsById.get(r.equipement_id)?.nom || `#${r.equipement_id}`,
-        render: (r) => equipementsById.get(r.equipement_id)?.nom || `Onduleur #${r.equipement_id}`,
+        sortValue: (r) => r.equipement.nom,
+        render: (r) => r.equipement.nom,
       },
       {
         key: "numero_serie",
         label: "Numéro de série",
         sortable: true,
-        sortValue: (r) => equipementsById.get(r.equipement_id)?.numero_serie || "",
-        render: (r) => equipementsById.get(r.equipement_id)?.numero_serie || "—",
+        sortValue: (r) => r.equipement.numero_serie,
+        render: (r) => r.equipement.numero_serie,
       },
       {
         key: "energie_kwh",
@@ -128,7 +119,7 @@ export default function RelevesPage() {
           ),
       },
     ],
-    [equipementsById]
+    []
   );
 
   return (

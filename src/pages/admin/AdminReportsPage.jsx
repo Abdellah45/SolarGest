@@ -1,8 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MdBolt, MdDownload, MdElectricMeter } from "react-icons/md";
 import { listCentrales } from "../../api/centrales";
-import { listClients } from "../../api/clients";
 import { listContrats } from "../../api/contrats";
 import { downloadConsumptionPdf, downloadProductionPdf } from "../../api/rapports";
 import AlertBanner from "../../components/ui/AlertBanner";
@@ -15,22 +14,13 @@ export default function AdminReportsPage() {
   const defaults = getDefaultMonthRange();
 
   const fetchRefs = useCallback(async () => {
-    const [centrales, contrats, clients] = await Promise.all([
-      listCentrales(),
-      listContrats(),
-      listClients(),
-    ]);
-    return { centrales, contrats, clients };
+    const [centrales, contrats] = await Promise.all([listCentrales(), listContrats()]);
+    return { centrales, contrats };
   }, []);
 
   const { data, loading, error } = useAsync(fetchRefs, {
     initialData: { centrales: [], contrats: [], clients: [] },
   });
-
-  const clientsById = useMemo(
-    () => new Map(data.clients.map((c) => [c.id, c])),
-    [data.clients]
-  );
 
   const [prodCentraleId, setProdCentraleId] = useState("");
   const [prodDu, setProdDu] = useState(defaults.du);
@@ -210,10 +200,9 @@ export default function AdminReportsPage() {
                   <option value="">Aucun contrat disponible</option>
                 ) : (
                   data.contrats.map((ct) => {
-                    const cl = clientsById.get(ct.client_id)?.nom || `Client #${ct.client_id}`;
                     return (
                       <option key={ct.id} value={String(ct.id)}>
-                        {ct.reference} — {cl}
+                        {ct.reference} — {ct.client.nom}
                       </option>
                     );
                   })

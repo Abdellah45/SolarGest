@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { MdCheckCircle } from "react-icons/md";
 import { listAlertes, treatAlerte } from "../../api/alertes";
-import { listCentrales } from "../../api/centrales";
-import { listEquipements } from "../../api/equipements";
 import AlertBanner from "../../components/ui/AlertBanner";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import DataTable from "../../components/ui/DataTable";
@@ -18,29 +16,13 @@ export default function AlertesPage() {
   const [typeFilter, setTypeFilter] = useState("");
 
   const fetchAll = useCallback(async () => {
-    const [alertes, equipements, centrales] = await Promise.all([
-      listAlertes(statutFilter || undefined),
-      listEquipements(),
-      listCentrales(),
-    ]);
-    return { alertes, equipements, centrales };
+    const alertes = await listAlertes(statutFilter || undefined);
+    return { alertes };
   }, [statutFilter]);
 
   const { data, loading, error, execute: reload } = useAsync(fetchAll, {
-    initialData: { alertes: [], equipements: [], centrales: [] },
+    initialData: { alertes: [] },
   });
-
-  const equipementsById = useMemo(() => {
-    const map = new Map();
-    data.equipements.forEach((eq) => map.set(eq.id, eq));
-    return map;
-  }, [data.equipements]);
-
-  const centralesById = useMemo(() => {
-    const map = new Map();
-    data.centrales.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.centrales]);
 
   const filteredAlertes = useMemo(() => {
     if (!typeFilter) return data.alertes;
@@ -77,28 +59,18 @@ export default function AlertesPage() {
         render: (r) => <StatusBadge value={r.type} />,
       },
       {
-        key: "equipement_id",
+        key: "equipement",
         label: "Équipement",
         sortable: true,
-        sortValue: (r) => equipementsById.get(r.equipement_id)?.nom || `#${r.equipement_id}`,
-        render: (r) => {
-          const eq = equipementsById.get(r.equipement_id);
-          return eq ? `${eq.nom} (${eq.numero_serie})` : `Équipement #${r.equipement_id}`;
-        },
+        sortValue: (r) => r.equipement.nom,
+        render: (r) => `${r.equipement.nom} (${r.equipement.numero_serie})`,
       },
       {
         key: "centrale",
         label: "Centrale",
         sortable: true,
-        sortValue: (r) => {
-          const eq = equipementsById.get(r.equipement_id);
-          return (eq && centralesById.get(eq.centrale_id)?.nom) || "";
-        },
-        render: (r) => {
-          const eq = equipementsById.get(r.equipement_id);
-          if (!eq) return "—";
-          return centralesById.get(eq.centrale_id)?.nom || `Centrale #${eq.centrale_id}`;
-        },
+        sortValue: (r) => r.centrale.nom,
+        render: (r) => r.centrale.nom,
       },
       {
         key: "date_creation",
@@ -135,7 +107,7 @@ export default function AlertesPage() {
           ),
       },
     ],
-    [equipementsById, centralesById]
+    []
   );
 
   return (

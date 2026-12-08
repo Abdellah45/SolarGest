@@ -8,7 +8,6 @@ import {
   MdEdit,
   MdLockReset,
 } from "react-icons/md";
-import { listCentrales } from "../../api/centrales";
 import { extractFieldErrors } from "../../api/client";
 import { listClients, resetClientPassword, updateClient } from "../../api/clients";
 import { listContrats } from "../../api/contrats";
@@ -26,16 +25,12 @@ export default function ClientDetailPage() {
   const idNum = Number(clientId);
 
   const fetchAll = useCallback(async () => {
-    const [clients, contrats, centrales] = await Promise.all([
-      listClients(),
-      listContrats(),
-      listCentrales(),
-    ]);
-    return { clients, contrats, centrales };
+    const [clients, contrats] = await Promise.all([listClients(), listContrats()]);
+    return { clients, contrats };
   }, []);
 
   const { data, loading, error, execute: reload } = useAsync(fetchAll, {
-    initialData: { clients: [], contrats: [], centrales: [] },
+    initialData: { clients: [], contrats: [] },
   });
 
   const client = useMemo(
@@ -43,14 +38,8 @@ export default function ClientDetailPage() {
     [data.clients, idNum]
   );
 
-  const centralesById = useMemo(() => {
-    const map = new Map();
-    data.centrales.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.centrales]);
-
   const clientContrats = useMemo(
-    () => data.contrats.filter((ct) => ct.client_id === idNum),
+    () => data.contrats.filter((ct) => ct.client.id === idNum),
     [data.contrats, idNum]
   );
 
@@ -166,11 +155,11 @@ export default function ClientDetailPage() {
     () => [
       { key: "reference", label: "Référence", sortable: true },
       {
-        key: "centrale_id",
+        key: "centrale",
         label: "Centrale",
         sortable: true,
-        sortValue: (r) => centralesById.get(r.centrale_id)?.nom || `#${r.centrale_id}`,
-        render: (r) => centralesById.get(r.centrale_id)?.nom || `Centrale #${r.centrale_id}`,
+        sortValue: (r) => r.centrale.nom,
+        render: (r) => r.centrale.nom,
       },
       {
         key: "date_debut",
@@ -194,7 +183,7 @@ export default function ClientDetailPage() {
         ),
       },
     ],
-    [centralesById]
+    []
   );
 
   if (loading && !client) {

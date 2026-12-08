@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MdAdd, MdPictureAsPdf } from "react-icons/md";
-import { listCentrales } from "../../api/centrales";
 import { extractFieldErrors } from "../../api/client";
-import { listClients } from "../../api/clients";
 import { createConsommation, listContratConsommations } from "../../api/consommations";
 import { listContrats } from "../../api/contrats";
 import BarChart from "../../components/charts/BarChart";
@@ -17,8 +15,6 @@ export default function ConsommationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [contrats, setContrats] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [centrales, setCentrales] = useState([]);
   const [selectedContratId, setSelectedContratId] = useState(searchParams.get("contratId") || "");
 
   const [periode, setPeriode] = useState("");
@@ -57,12 +53,10 @@ export default function ConsommationsPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listContrats(), listClients(), listCentrales()])
-      .then(([ctList, clList, ceList]) => {
+    listContrats()
+      .then((ctList) => {
         if (!active) return;
         setContrats(ctList);
-        setClients(clList);
-        setCentrales(ceList);
         const paramId = searchParams.get("contratId");
         const initialId =
           paramId && ctList.some((c) => String(c.id) === paramId)
@@ -85,9 +79,6 @@ export default function ConsommationsPage() {
       active = false;
     };
   }, [loadHistory, searchParams]);
-
-  const clientsById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
-  const centralesById = useMemo(() => new Map(centrales.map((c) => [c.id, c])), [centrales]);
 
   const selectedContrat = useMemo(
     () => contrats.find((c) => String(c.id) === selectedContratId) || null,
@@ -204,12 +195,9 @@ export default function ConsommationsPage() {
                   <option value="">Aucun contrat disponible</option>
                 ) : (
                   contrats.map((ct) => {
-                    const cl = clientsById.get(ct.client_id)?.nom || `Client #${ct.client_id}`;
-                    const ce =
-                      centralesById.get(ct.centrale_id)?.nom || `Centrale #${ct.centrale_id}`;
                     return (
                       <option key={ct.id} value={String(ct.id)}>
-                        {ct.reference} — {cl} ({ce})
+                        {ct.reference} — {ct.client.nom} ({ct.centrale.nom})
                       </option>
                     );
                   })

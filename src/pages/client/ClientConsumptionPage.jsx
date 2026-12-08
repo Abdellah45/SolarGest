@@ -149,7 +149,7 @@ export default function ClientConsumptionPage() {
               ) : (
                 contrats.map((ct) => (
                   <option key={ct.id} value={String(ct.id)}>
-                    {ct.reference} ({ct.centrale_nom || `Centrale #${ct.centrale_id}`})
+                    {ct.reference} ({ct.centrale.nom})
                   </option>
                 ))
               )}
@@ -183,7 +183,7 @@ export default function ClientConsumptionPage() {
             label="Consommation totale sur la sélection"
             value={formatKwh(totalKwh)}
             hint={`Contrat ${selectedContrat.reference} — ${
-              selectedContrat.centrale_nom || `Centrale #${selectedContrat.centrale_id}`
+              selectedContrat.centrale.nom
             }`}
             accent="navy"
           />

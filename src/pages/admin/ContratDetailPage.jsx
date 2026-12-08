@@ -1,9 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { MdArrowBack, MdEdit, MdElectricMeter } from "react-icons/md";
-import { listCentrales } from "../../api/centrales";
 import { extractFieldErrors } from "../../api/client";
-import { listClients } from "../../api/clients";
 import { listContrats, updateContrat } from "../../api/contrats";
 import AlertBanner from "../../components/ui/AlertBanner";
 import Modal from "../../components/ui/Modal";
@@ -16,31 +14,17 @@ export default function ContratDetailPage() {
   const idNum = Number(contratId);
 
   const fetchAll = useCallback(async () => {
-    const [contrats, clients, centrales] = await Promise.all([
-      listContrats(),
-      listClients(),
-      listCentrales(),
-    ]);
-    return { contrats, clients, centrales };
+    const contrats = await listContrats();
+    return { contrats };
   }, []);
 
   const { data, loading, error, execute: reload } = useAsync(fetchAll, {
-    initialData: { contrats: [], clients: [], centrales: [] },
+    initialData: { contrats: [] },
   });
 
   const contrat = useMemo(
     () => data.contrats.find((c) => c.id === idNum) || null,
     [data.contrats, idNum]
-  );
-
-  const client = useMemo(
-    () => (contrat ? data.clients.find((c) => c.id === contrat.client_id) : null),
-    [data.clients, contrat]
-  );
-
-  const centrale = useMemo(
-    () => (contrat ? data.centrales.find((c) => c.id === contrat.centrale_id) : null),
-    [data.centrales, contrat]
   );
 
   const [editOpen, setEditOpen] = useState(false);
@@ -155,25 +139,23 @@ export default function ContratDetailPage() {
           <div className="sg-detail-item">
             <span className="sg-detail-label">Client</span>
             <span className="sg-detail-value">
-              {client ? (
-                <Link to={`/admin/clients/${client.id}`} style={{ textDecoration: "underline" }}>
-                  {client.nom}
-                </Link>
-              ) : (
-                `Client #${contrat.client_id}`
-              )}
+              <Link
+                to={`/admin/clients/${contrat.client.id}`}
+                style={{ textDecoration: "underline" }}
+              >
+                {contrat.client.nom}
+              </Link>
             </span>
           </div>
           <div className="sg-detail-item">
             <span className="sg-detail-label">Centrale associée</span>
             <span className="sg-detail-value">
-              {centrale ? (
-                <Link to={`/admin/centrales/${centrale.id}`} style={{ textDecoration: "underline" }}>
-                  {centrale.nom}
-                </Link>
-              ) : (
-                `Centrale #${contrat.centrale_id}`
-              )}
+              <Link
+                to={`/admin/centrales/${contrat.centrale.id}`}
+                style={{ textDecoration: "underline" }}
+              >
+                {contrat.centrale.nom}
+              </Link>
             </span>
           </div>
           <div className="sg-detail-item">

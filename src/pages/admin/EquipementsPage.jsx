@@ -42,7 +42,7 @@ export default function EquipementsPage() {
   const filteredEquipements = useMemo(() => {
     if (!centraleFilter) return data.equipements;
     const cid = Number(centraleFilter);
-    return data.equipements.filter((eq) => eq.centrale_id === cid);
+    return data.equipements.filter((eq) => eq.centrale.id === cid);
   }, [data.equipements, centraleFilter]);
 
   function openCreate() {
@@ -62,7 +62,7 @@ export default function EquipementsPage() {
     setForm({
       nom: item.nom || "",
       numero_serie: item.numero_serie || "",
-      centrale_id: String(item.centrale_id),
+      centrale_id: String(item.centrale.id),
     });
     setFieldErrors({});
     setSubmitError("");
@@ -112,11 +112,11 @@ export default function EquipementsPage() {
         render: (r) => <StatusBadge value={r.type} />,
       },
       {
-        key: "centrale_id",
+        key: "centrale",
         label: "Centrale associée",
         sortable: true,
-        sortValue: (r) => centralesById.get(r.centrale_id)?.nom || `#${r.centrale_id}`,
-        render: (r) => centralesById.get(r.centrale_id)?.nom || `Centrale #${r.centrale_id}`,
+        sortValue: (r) => r.centrale.nom,
+        render: (r) => r.centrale.nom,
       },
       {
         key: "actions",
@@ -132,7 +132,7 @@ export default function EquipementsPage() {
         ),
       },
     ],
-    [centralesById]
+    []
   );
 
   return (

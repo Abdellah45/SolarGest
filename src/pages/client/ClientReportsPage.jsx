@@ -80,7 +80,7 @@ export default function ClientReportsPage() {
               ) : (
                 contrats.map((ct) => (
                   <option key={ct.id} value={String(ct.id)}>
-                    {ct.reference} ({ct.centrale_nom || `Centrale #${ct.centrale_id}`})
+                    {ct.reference} ({ct.centrale.nom})
                   </option>
                 ))
               )}

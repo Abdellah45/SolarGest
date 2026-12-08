@@ -26,18 +26,6 @@ export default function ContratsPage() {
     initialData: { contrats: [], clients: [], centrales: [] },
   });
 
-  const clientsById = useMemo(() => {
-    const map = new Map();
-    data.clients.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.clients]);
-
-  const centralesById = useMemo(() => {
-    const map = new Map();
-    data.centrales.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.centrales]);
-
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
     reference: "",
@@ -101,18 +89,18 @@ export default function ContratsPage() {
     () => [
       { key: "reference", label: "Référence", sortable: true },
       {
-        key: "client_id",
+        key: "client",
         label: "Client",
         sortable: true,
-        sortValue: (r) => clientsById.get(r.client_id)?.nom || `#${r.client_id}`,
-        render: (r) => clientsById.get(r.client_id)?.nom || `Client #${r.client_id}`,
+        sortValue: (r) => r.client.nom,
+        render: (r) => r.client.nom,
       },
       {
-        key: "centrale_id",
+        key: "centrale",
         label: "Centrale",
         sortable: true,
-        sortValue: (r) => centralesById.get(r.centrale_id)?.nom || `#${r.centrale_id}`,
-        render: (r) => centralesById.get(r.centrale_id)?.nom || `Centrale #${r.centrale_id}`,
+        sortValue: (r) => r.centrale.nom,
+        render: (r) => r.centrale.nom,
       },
       {
         key: "date_debut",
@@ -144,7 +132,7 @@ export default function ContratsPage() {
         ),
       },
     ],
-    [clientsById, centralesById]
+    []
   );
 
   return (
