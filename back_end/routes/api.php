@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\ConsommationController;
 use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
+use App\Http\Controllers\Api\V1\RapportController;
 use App\Http\Controllers\Api\V1\ReleveController;
 use App\Http\Controllers\Api\V1\SimulateurController;
 use App\Http\Controllers\Api\V1\TableauDeBordController;
@@ -44,7 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('alertes/{alerte}/traitement', [AlerteController::class, 'traiter']);
             Route::post('consommations', [ConsommationController::class, 'store']);
             Route::get('tableau-de-bord', [TableauDeBordController::class, 'show']);
-            // [P13+] more administrator routes are added here
+            Route::get('rapports/production.pdf', [RapportController::class, 'production']);
         });
 
         // Client only
@@ -52,7 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Shared by ADMIN and CLIENT (ownership is checked in the controller/service)
         Route::get('contrats/{contrat}/consommations', [ConsommationController::class, 'parContrat']);
-        // [P13+] the shared consumption PDF route is added here
+        Route::get('rapports/consommation.pdf', [RapportController::class, 'consommation']);
     });
 });
 
