@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 abstract class ApiController extends Controller
 {
@@ -27,5 +28,15 @@ abstract class ApiController extends Controller
     protected function cree(JsonResource $resource): JsonResponse
     {
         return $resource->response()->setStatusCode(201);
+    }
+
+    /** PATCH bodies must contain at least one field (contract: minProperties 1). */
+    protected function exigerAuMoinsUnChamp(array $data): void
+    {
+        if ($data === []) {
+            throw ValidationException::withMessages([
+                'corps' => ['Au moins un champ à modifier est requis.'],
+            ]);
+        }
     }
 }

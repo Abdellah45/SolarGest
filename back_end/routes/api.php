@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ClientController;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -14,7 +15,16 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Everything below requires the password to have been changed (RG12)
     Route::middleware('mdp.change')->group(function () {
-        // [P06+] routes for CLIENT or ADMIN are added here
+        // Administrator only
+        Route::middleware('role:ADMINISTRATEUR')->group(function () {
+            Route::get('clients', [ClientController::class, 'index']);
+            Route::post('clients', [ClientController::class, 'store']);
+            Route::patch('clients/{client}', [ClientController::class, 'update']);
+            Route::post('clients/{client}/reinitialisation-mot-de-passe', [ClientController::class, 'reinitialiserMotDePasse']);
+            // [P07+] more administrator routes are added here
+        });
+
+        // [P08+] routes for CLIENT, or shared by ADMIN and CLIENT, are added here
     });
 });
 
