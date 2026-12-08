@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CentraleController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
+use App\Http\Controllers\Api\V1\SimulateurController;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -33,7 +34,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('contrats', [ContratController::class, 'index']);
             Route::post('contrats', [ContratController::class, 'store']);
             Route::patch('contrats/{contrat}', [ContratController::class, 'update']);
-            // [P09+] more administrator routes are added here
+            // [P10+] more administrator routes are added here
         });
 
         // Client only
@@ -43,4 +44,5 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-// [P09] simulator route (api.key) is added here
+// Simulator (API key, no user account)
+Route::post('simulateur/releves', [SimulateurController::class, 'store'])->middleware('api.key');
