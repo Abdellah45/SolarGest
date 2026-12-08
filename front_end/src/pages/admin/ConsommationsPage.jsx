@@ -6,6 +6,7 @@ import { createConsommation, listContratConsommations } from "../../api/consomma
 import { listContrats } from "../../api/contrats";
 import BarChart from "../../components/charts/BarChart";
 import AlertBanner from "../../components/ui/AlertBanner";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import DataTable from "../../components/ui/DataTable";
 import DateRangePicker from "../../components/ui/DateRangePicker";
 import { fr } from "../../i18n/fr";
@@ -23,6 +24,7 @@ export default function ConsommationsPage() {
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pendingReplacement, setPendingReplacement] = useState(null);
 
   const [du, setDu] = useState("");
   const [au, setAu] = useState("");
@@ -121,6 +123,20 @@ export default function ConsommationsPage() {
     loadHistory(nextId, du, au);
   }
 
+  async function saveConsommation(payload) {
+    await createConsommation({
+      contrat_id: Number(payload.contratId),
+      periode: payload.periode,
+      energie_kwh: payload.val,
+    });
+    setSubmitSuccess(
+      `Consommation de ${formatKwh(payload.val)} enregistrée pour le ${formatDate(payload.periode)}.`
+    );
+    setEnergieKwh("");
+    setPendingReplacement(null);
+    await loadHistory(payload.contratId, du, au);
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setFieldErrors({});
@@ -135,14 +151,27 @@ export default function ConsommationsPage() {
 
     setSubmitting(true);
     try {
-      await createConsommation({
-        contrat_id: Number(selectedContratId),
-        periode,
-        energie_kwh: val,
-      });
-      setSubmitSuccess(`Consommation de ${formatKwh(val)} enregistrée pour le ${formatDate(periode)}.`);
-      setEnergieKwh("");
-      await loadHistory(selectedContratId, du, au);
+      const historique = await listContratConsommations(Number(selectedContratId));
+      if (historique.some((item) => item.periode === periode)) {
+        setPendingReplacement({ contratId: selectedContratId, periode, val });
+        return;
+      }
+      await saveConsommation({ contratId: selectedContratId, periode, val });
+    } catch (err) {
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length > 0) setFieldErrors(fields);
+      setSubmitError(err?.message || fr.common.erreurInattendue);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleConfirmReplacement() {
+    if (!pendingReplacement) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await saveConsommation(pendingReplacement);
     } catch (err) {
       const fields = extractFieldErrors(err);
       if (Object.keys(fields).length > 0) setFieldErrors(fields);
@@ -330,6 +359,20 @@ export default function ConsommationsPage() {
           emptyTitle="Aucune consommation trouvée."
         />
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingReplacement)}
+        title="Remplacer la consommation existante ?"
+        message={
+          pendingReplacement
+            ? `Une consommation est déjà enregistrée pour le ${formatDate(pendingReplacement.periode)}. Voulez-vous la remplacer par ${formatKwh(pendingReplacement.val)} ?`
+            : ""
+        }
+        confirmLabel="Remplacer"
+        loading={submitting}
+        onConfirm={handleConfirmReplacement}
+        onCancel={() => setPendingReplacement(null)}
+      />
     </div>
   );
 }
