@@ -13,6 +13,7 @@ import MonthRangePicker from "../../components/ui/MonthRangePicker";
 import { fr } from "../../i18n/fr";
 import {
   formatMonth,
+  getConsumptionMonthRange,
   getContractMonthCoverage,
   monthToEndDate,
   monthToStartDate,
@@ -45,7 +46,7 @@ export default function ConsommationsPage() {
   const [pdfError, setPdfError] = useState("");
   const [pdfSuccess, setPdfSuccess] = useState("");
 
-  const loadHistory = useCallback(async (contratId, fromMonth, toMonth) => {
+  const loadHistory = useCallback(async (contratId, fromMonth, toMonth, initializeRange = false) => {
     if (!contratId) {
       setConsommations([]);
       return;
@@ -58,6 +59,14 @@ export default function ConsommationsPage() {
         au: monthToEndDate(toMonth),
       });
       setConsommations(items);
+      if (initializeRange) {
+        const range = getConsumptionMonthRange(items);
+        if (range) {
+          setMoisDu(range.du);
+          setMoisAu(range.au);
+          setPlageAppliquee(range);
+        }
+      }
     } catch (err) {
       setHistoryError(err?.message || fr.common.erreurInattendue);
     } finally {
@@ -79,7 +88,7 @@ export default function ConsommationsPage() {
               : "";
         if (initialId) {
           setSelectedContratId(initialId);
-          loadHistory(initialId, "", "");
+          loadHistory(initialId, "", "", true);
         }
       })
       .catch((err) => {
@@ -127,9 +136,11 @@ export default function ConsommationsPage() {
 
   function handleSelectContrat(nextId) {
     setSelectedContratId(nextId);
+    setMoisSaisie("");
+    setFieldErrors((current) => ({ ...current, periode: undefined }));
     if (nextId) setSearchParams({ contratId: nextId });
     else setSearchParams({});
-    loadHistory(nextId, plageAppliquee?.du || "", plageAppliquee?.au || "");
+    loadHistory(nextId, plageAppliquee?.du || "", plageAppliquee?.au || "", !plageAppliquee);
   }
 
   async function saveConsommation(payload) {
@@ -143,7 +154,12 @@ export default function ConsommationsPage() {
     );
     setEnergieKwh("");
     setPendingReplacement(null);
-    await loadHistory(payload.contratId, plageAppliquee?.du || "", plageAppliquee?.au || "");
+    await loadHistory(
+      payload.contratId,
+      plageAppliquee?.du || "",
+      plageAppliquee?.au || "",
+      !plageAppliquee
+    );
   }
 
   async function handleSubmit(e) {
@@ -399,8 +415,9 @@ export default function ConsommationsPage() {
             )}
           </div>
           <p className="sg-field-hint">
-            Choisissez les mois, appliquez la plage, puis exportez le PDF correspondant à
-            l&apos;historique affiché.
+            {plageAppliquee
+              ? "La plage appliquée correspond à l'historique affiché. Modifiez les mois puis appliquez une nouvelle plage avant l'export."
+              : "Choisissez les mois et appliquez la plage pour afficher l'historique et activer l'export."}
           </p>
           {pdfError && <AlertBanner variant="error" message={pdfError} />}
           {pdfSuccess && <AlertBanner variant="success" message={pdfSuccess} />}

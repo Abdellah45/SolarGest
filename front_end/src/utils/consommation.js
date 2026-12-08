@@ -15,6 +15,17 @@ export function monthToEndDate(month) {
   return `${month}-${String(lastDay).padStart(2, "0")}`;
 }
 
+export function getConsumptionMonthRange(consommations) {
+  const mois = consommations
+    .map((consommation) => consommation.periode?.slice(0, 7))
+    .filter((month) => monthToStartDate(month));
+
+  if (mois.length === 0) return null;
+
+  mois.sort();
+  return { du: mois[0], au: mois[mois.length - 1] };
+}
+
 export function formatMonth(value) {
   if (!value) return "—";
   const month = value.slice(0, 7);

@@ -12,6 +12,7 @@ import KpiCard from "../../components/ui/KpiCard";
 import { fr } from "../../i18n/fr";
 import {
   formatMonth,
+  getConsumptionMonthRange,
   getContractMonthCoverage,
   monthToEndDate,
   monthToStartDate,
@@ -34,7 +35,7 @@ export default function ClientConsumptionPage() {
   const [pdfError, setPdfError] = useState("");
   const [pdfSuccess, setPdfSuccess] = useState("");
 
-  const loadConsumptions = useCallback(async (contratId, fromMonth, toMonth) => {
+  const loadConsumptions = useCallback(async (contratId, fromMonth, toMonth, initializeRange = false) => {
     if (!contratId) {
       setConsommations([]);
       return;
@@ -47,6 +48,14 @@ export default function ClientConsumptionPage() {
         au: monthToEndDate(toMonth),
       });
       setConsommations(items);
+      if (initializeRange) {
+        const range = getConsumptionMonthRange(items);
+        if (range) {
+          setMoisDu(range.du);
+          setMoisAu(range.au);
+          setPlageAppliquee(range);
+        }
+      }
     } catch (err) {
       setError(err?.message || fr.common.erreurInattendue);
     } finally {
@@ -68,7 +77,7 @@ export default function ClientConsumptionPage() {
               : "";
         if (initialId) {
           setSelectedContratId(initialId);
-          loadConsumptions(initialId, "", "");
+          loadConsumptions(initialId, "", "", true);
         }
       })
       .catch((err) => {
@@ -205,7 +214,12 @@ export default function ClientConsumptionPage() {
                 setSelectedContratId(val);
                 if (val) setSearchParams({ contratId: val });
                 else setSearchParams({});
-                loadConsumptions(val, plageAppliquee?.du || "", plageAppliquee?.au || "");
+                loadConsumptions(
+                  val,
+                  plageAppliquee?.du || "",
+                  plageAppliquee?.au || "",
+                  !plageAppliquee
+                );
               }}
             >
               {contrats.length === 0 ? (
@@ -242,8 +256,9 @@ export default function ClientConsumptionPage() {
           )}
         </div>
         <p className="sg-field-hint">
-          Choisissez les mois, appliquez la plage, puis exportez le PDF correspondant à
-          l&apos;historique affiché.
+          {plageAppliquee
+            ? "La plage appliquée correspond à l'historique affiché. Modifiez les mois puis appliquez une nouvelle plage avant l'export."
+            : "Choisissez les mois et appliquez la plage pour afficher l'historique et activer l'export."}
         </p>
         {pdfError && <AlertBanner variant="error" message={pdfError} />}
         {pdfSuccess && <AlertBanner variant="success" message={pdfSuccess} />}
