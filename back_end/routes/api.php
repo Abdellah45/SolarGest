@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CentraleController;
 use App\Http\Controllers\Api\V1\ClientController;
+use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,10 +30,16 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('equipements', [EquipementController::class, 'index']);
             Route::post('equipements', [EquipementController::class, 'store']);
             Route::patch('equipements/{equipement}', [EquipementController::class, 'update']);
-            // [P08+] more administrator routes are added here
+            Route::get('contrats', [ContratController::class, 'index']);
+            Route::post('contrats', [ContratController::class, 'store']);
+            Route::patch('contrats/{contrat}', [ContratController::class, 'update']);
+            // [P09+] more administrator routes are added here
         });
 
-        // [P08+] routes for CLIENT, or shared by ADMIN and CLIENT, are added here
+        // Client only
+        Route::get('moi/contrats', [ContratController::class, 'mesContrats'])->middleware('role:CLIENT');
+
+        // [P11+] routes shared by ADMIN and CLIENT are added here
     });
 });
 

@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Centrale;
+use App\Models\Contrat;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ContratTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function payload(User $client, Centrale $centrale, array $override = []): array
+    {
+        return array_merge([
+            'reference' => 'C-2026-001',
+            'client_id' => $client->id,
+            'centrale_id' => $centrale->id,
+            'date_debut' => '2026-01-01',
+            'date_fin' => null,
+        ], $override);
+    }
+
+    public function test_client_cannot_use_admin_endpoints(): void
+    {
+        $this->actingAsClient();
+        $this->getJson('/api/v1/contrats')->assertStatus(403);
+        $this->postJson('/api/v1/contrats', [])->assertStatus(403);
+    }
+
+    public function test_list_has_nested_client_and_centrale(): void
+    {
+        $this->actingAsAdmin();
+        $contrat = Contrat::factory()->create(['date_fin' => '2026-12-31']);
+
+        $this->getJson('/api/v1/contrats')->assertOk()
+            ->assertJsonPath('data.0.id', $contrat->id)
+            ->assertJsonPath('data.0.client.id', $contrat->client_id)
+            ->assertJsonPath('data.0.client.nom', $contrat->client->nom)
+            ->assertJsonPath('data.0.centrale.id', $contrat->centrale_id)
+            ->assertJsonPath('data.0.date_debut', '2026-01-01')
+            ->assertJsonPath('data.0.date_fin', '2026-12-31');
+    }
+
+    public function test_create(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
+            ->assertStatus(201)
+            ->assertJsonPath('reference', 'C-2026-001')
+            ->assertJsonPath('date_fin', null)
+            ->assertJsonPath('client.id', $client->id);
+    }
+
+    public function test_create_validation(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $admin = User::factory()->admin()->create();
+        $centrale = Centrale::factory()->create();
+        Contrat::factory()->create(['reference' => 'C-DUP']);
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['reference' => 'C-DUP']))
+            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['reference']]);
+        $this->postJson('/api/v1/contrats', $this->payload($admin, $centrale))
+            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['client_id']]);
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['date_fin' => '2025-12-31']))
+            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['date_fin']]);
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['centrale_id' => 99999]))
+            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['centrale_id']]);
+    }
+
+    public function test_update_dates_only(): void
+    {
+        $this->actingAsAdmin();
+        $contrat = Contrat::factory()->create(['date_debut' => '2026-01-01', 'date_fin' => null]);
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => '2026-12-31'])
+            ->assertOk()->assertJsonPath('date_fin', '2026-12-31')->assertJsonPath('date_debut', '2026-01-01');
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => '2025-01-01'])
+            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['date_fin']]);
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => null])
+            ->assertOk()->assertJsonPath('date_fin', null);
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", [])->assertStatus(422);
+        $this->patchJson('/api/v1/contrats/99999', ['date_fin' => null])->assertStatus(404);
+    }
+
+    public function test_my_contracts_returns_only_own_contracts(): void
+    {
+        $client = $this->actingAsClient();
+        $mine = Contrat::factory()->create(['client_id' => $client->id]);
+        Contrat::factory()->create();
+
+        $response = $this->getJson('/api/v1/moi/contrats')->assertOk();
+        $this->assertCount(1, $response->json('data'));
+        $this->assertSame($mine->id, $response->json('data.0.id'));
+    }
+
+    public function test_my_contracts_is_empty_list_when_none_and_forbidden_for_admin(): void
+    {
+        $this->actingAsClient();
+        $this->getJson('/api/v1/moi/contrats')->assertOk()->assertExactJson(['data' => []]);
+
+        $this->actingAsAdmin();
+        $this->getJson('/api/v1/moi/contrats')->assertStatus(403)->assertJson(['code' => 'ROLE_INTERDIT']);
+    }
+}
