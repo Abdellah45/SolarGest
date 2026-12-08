@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CentraleController;
 use App\Http\Controllers\Api\V1\ClientController;
+use App\Http\Controllers\Api\V1\EquipementController;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -21,7 +23,13 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('clients', [ClientController::class, 'store']);
             Route::patch('clients/{client}', [ClientController::class, 'update']);
             Route::post('clients/{client}/reinitialisation-mot-de-passe', [ClientController::class, 'reinitialiserMotDePasse']);
-            // [P07+] more administrator routes are added here
+            Route::get('centrales', [CentraleController::class, 'index']);
+            Route::post('centrales', [CentraleController::class, 'store']);
+            Route::patch('centrales/{centrale}', [CentraleController::class, 'update']);
+            Route::get('equipements', [EquipementController::class, 'index']);
+            Route::post('equipements', [EquipementController::class, 'store']);
+            Route::patch('equipements/{equipement}', [EquipementController::class, 'update']);
+            // [P08+] more administrator routes are added here
         });
 
         // [P08+] routes for CLIENT, or shared by ADMIN and CLIENT, are added here
