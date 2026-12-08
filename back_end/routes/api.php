@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AlerteController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CentraleController;
 use App\Http\Controllers\Api\V1\ClientController;
+use App\Http\Controllers\Api\V1\ConsommationController;
 use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
 use App\Http\Controllers\Api\V1\ReleveController;
@@ -40,13 +41,16 @@ Route::middleware('auth:sanctum')->group(function () {
 
             Route::get('alertes', [AlerteController::class, 'index']);
             Route::post('alertes/{alerte}/traitement', [AlerteController::class, 'traiter']);
-            // [P11+] more administrator routes are added here
+            Route::post('consommations', [ConsommationController::class, 'store']);
+            // [P12+] more administrator routes are added here
         });
 
         // Client only
         Route::get('moi/contrats', [ContratController::class, 'mesContrats'])->middleware('role:CLIENT');
 
-        // [P11+] routes shared by ADMIN and CLIENT are added here
+        // Shared by ADMIN and CLIENT (ownership is checked in the controller/service)
+        Route::get('contrats/{contrat}/consommations', [ConsommationController::class, 'parContrat']);
+        // [P13+] the shared consumption PDF route is added here
     });
 });
 
