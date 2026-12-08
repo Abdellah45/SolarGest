@@ -7,6 +7,7 @@ use App\Models\Consommation;
 use App\Models\Contrat;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -29,9 +30,33 @@ class ConsommationService
 
         $this->verifierChevauchement($contrat, $data['periode']);
 
+        try {
+            return $this->sauvegarder($contrat, $data, $admin);
+        } catch (UniqueConstraintViolationException) {
+            // two requests created the same month at the same moment: the second pass finds the row and replaces it
+            return $this->sauvegarder($contrat, $data, $admin);
+        }
+    }
+
+    /**
+     * Months of a contract, oldest first. $du / $au are optional YYYY-MM-DD.
+     *
+     * @return Collection<int, Consommation>
+     */
+    public function lister(Contrat $contrat, ?string $du, ?string $au): Collection
+    {
+        return Consommation::where('contrat_id', $contrat->id)
+            ->when($du, fn ($q) => $q->where('periode', '>=', CarbonImmutable::parse($du)->startOfMonth()->toDateString()))
+            ->when($au, fn ($q) => $q->where('periode', '<=', $au))
+            ->orderBy('periode')
+            ->get();
+    }
+
+    private function sauvegarder(Contrat $contrat, array $data, User $admin): array
+    {
         return DB::transaction(function () use ($contrat, $data, $admin) {
             $existante = Consommation::where('contrat_id', $contrat->id)
-                ->whereDate('periode', $data['periode'])
+                ->where('periode', $data['periode'])
                 ->first();
 
             if ($existante) {
@@ -54,24 +79,11 @@ class ConsommationService
         });
     }
 
-    /**
-     * Months of a contract, oldest first. $du / $au are optional YYYY-MM-DD.
-     *
-     * @return Collection<int, Consommation>
-     */
-    public function lister(Contrat $contrat, ?string $du, ?string $au): Collection
-    {
-        return Consommation::where('contrat_id', $contrat->id)
-            ->when($du, fn ($q) => $q->whereRaw('date(periode) >= ?', [CarbonImmutable::parse($du)->startOfMonth()->toDateString()]))
-            ->when($au, fn ($q) => $q->whereRaw('date(periode) <= ?', [$au]))
-            ->orderBy('periode')
-            ->get();
-    }
-
     private function verifierChevauchement(Contrat $contrat, string $periode): void
     {
         $debutMois = CarbonImmutable::parse($periode)->toDateString();
         $finMois = CarbonImmutable::parse($periode)->endOfMonth()->toDateString();
+
         $debutContrat = $contrat->date_debut->toDateString();
         $finContrat = $contrat->date_fin?->toDateString();
 

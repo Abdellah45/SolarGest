@@ -28,4 +28,7 @@ return [
 
     // Maximum range of GET /centrales/{id}/releves
     'releves_max_jours' => 31,
+
+    // Maximum range of GET /rapports/production.pdf
+    'rapport_max_jours' => 366,
 ];

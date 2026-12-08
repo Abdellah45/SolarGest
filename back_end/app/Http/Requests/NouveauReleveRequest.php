@@ -16,7 +16,7 @@ class NouveauReleveRequest extends FormRequest
         return [
             'numero_serie' => ['required', 'string', 'max:100'],
             'horodatage' => ['required', 'string', 'date'],
-            'energie_kwh' => ['required', 'numeric', 'min:0'],
+            'energie_kwh' => ['required', 'numeric', 'min:0', 'max:999999999'],
         ];
     }
 }

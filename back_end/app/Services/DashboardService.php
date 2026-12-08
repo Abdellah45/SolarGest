@@ -34,8 +34,8 @@ class DashboardService
 
         $consommation = DB::table('consommations')
             ->join('contrats', 'contrats.id', '=', 'consommations.contrat_id')
-            ->whereRaw('date(consommations.periode) >= ?', [CarbonImmutable::parse($du)->startOfMonth()->toDateString()])
-            ->whereRaw('date(consommations.periode) <= ?', [$au])
+            ->where('consommations.periode', '>=', CarbonImmutable::parse($du)->startOfMonth()->toDateString())
+            ->where('consommations.periode', '<=', $au)
             ->groupBy('contrats.centrale_id')
             ->selectRaw('contrats.centrale_id as centrale_id, SUM(consommations.energie_kwh) as total')
             ->pluck('total', 'centrale_id');

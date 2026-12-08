@@ -18,7 +18,7 @@ class Consommation extends Model
 
     protected function casts(): array
     {
-        return ['periode' => 'date'];
+        return ['periode' => 'date:Y-m-d'];
     }
 
     public function contrat(): BelongsTo
