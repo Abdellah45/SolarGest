@@ -26,9 +26,19 @@ class UpdateContratRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                $dateFin = $this->input('date_fin');
+                $contrat = $this->route('contrat');
+                if (! $contrat instanceof Contrat) {
+                    return;
+                }
 
-                if (! is_string($dateFin) || $validator->errors()->has('date_fin')) {
+                if ($validator->errors()->has('date_debut') || $validator->errors()->has('date_fin')) {
+                    return;
+                }
+
+                $dateDebut = $this->input('date_debut', $contrat->date_debut->toDateString());
+                $dateFin = $this->input('date_fin', $contrat->date_fin?->toDateString());
+
+                if (! is_string($dateFin)) {
                     return;
                 }
 
@@ -36,16 +46,6 @@ class UpdateContratRequest extends FormRequest
                     $validator->errors()->add('date_fin', 'La date de fin doit être le dernier jour du mois.');
                 }
 
-                if ($validator->errors()->has('date_debut')) {
-                    return;
-                }
-
-                $contrat = $this->route('contrat');
-                if (! $contrat instanceof Contrat) {
-                    return;
-                }
-
-                $dateDebut = $this->input('date_debut', $contrat->date_debut->toDateString());
                 if ($dateFin < $dateDebut) {
                     $validator->errors()->add('date_fin', 'La date de fin ne peut pas être antérieure à la date de début.');
                 }

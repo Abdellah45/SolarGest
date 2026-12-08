@@ -238,6 +238,42 @@ class ContratTest extends TestCase
         $this->assertNull($contrat->refresh()->date_fin);
     }
 
+    public static function invalidEffectiveDatePairs(): array
+    {
+        return [
+            'existing end date is mid-month' => [
+                '2026-03-30',
+                '2026-03-01',
+                'La date de fin doit être le dernier jour du mois.',
+            ],
+            'new start date is after existing end date' => [
+                '2026-03-31',
+                '2026-04-01',
+                'La date de fin ne peut pas être antérieure à la date de début.',
+            ],
+        ];
+    }
+
+    #[DataProvider('invalidEffectiveDatePairs')]
+    public function test_update_rejects_invalid_effective_dates_when_end_date_is_omitted(
+        string $existingDateFin,
+        string $submittedDateDebut,
+        string $expectedError,
+    ): void {
+        $this->actingAsAdmin();
+        $contrat = Contrat::factory()->create([
+            'date_debut' => '2026-03-01',
+            'date_fin' => $existingDateFin,
+        ]);
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_debut' => $submittedDateDebut])
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.date_fin.0', $expectedError);
+
+        $this->assertSame('2026-03-01', $contrat->refresh()->date_debut->toDateString());
+        $this->assertSame($existingDateFin, $contrat->date_fin->toDateString());
+    }
+
     public function test_my_contracts_returns_only_own_contracts(): void
     {
         $client = $this->actingAsClient();
