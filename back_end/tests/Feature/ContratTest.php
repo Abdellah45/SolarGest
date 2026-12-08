@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\StatutCompte;
 use App\Models\Centrale;
 use App\Models\Contrat;
 use App\Models\User;
@@ -55,6 +56,32 @@ class ContratTest extends TestCase
             ->assertJsonPath('reference', 'C-2026-001')
             ->assertJsonPath('date_fin', null)
             ->assertJsonPath('client.id', $client->id);
+    }
+
+    public function test_creating_contract_activates_client_waiting_for_contract(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->enAttenteContrat()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
+            ->assertCreated()
+            ->assertJsonPath('client.id', $client->id);
+
+        $this->assertSame(StatutCompte::ACTIF, $client->refresh()->statut);
+        $this->assertModelExists(Contrat::where('reference', 'C-2026-001')->firstOrFail());
+    }
+
+    public function test_creating_contract_does_not_reactivate_manually_disabled_client(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->desactive()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
+            ->assertCreated();
+
+        $this->assertSame(StatutCompte::DESACTIVE, $client->refresh()->statut);
     }
 
     public function test_create_validation(): void

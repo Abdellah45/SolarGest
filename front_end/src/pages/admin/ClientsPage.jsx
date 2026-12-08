@@ -147,6 +147,10 @@ export default function ClientsPage() {
               automatique n&apos;est envoyé) :{" "}
               <code>{createdBanner.email}</code> / <code>{createdBanner.motDePasse}</code>
             </span>
+            <span>
+              Son compte restera en attente et ne pourra se connecter qu'après la création de son
+              premier contrat.
+            </span>
           </div>
           <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
             <button type="button" className="sg-btn sg-btn-sm sg-btn-outline" onClick={handleCopyCredentials}>
@@ -181,6 +185,9 @@ export default function ClientsPage() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                 >
                   <option value="">Tous les statuts</option>
+                  <option value="EN_ATTENTE_CONTRAT">
+                    {fr.statutCompte.EN_ATTENTE_CONTRAT}
+                  </option>
                   <option value="ACTIF">{fr.statutCompte.ACTIF}</option>
                   <option value="DESACTIVE">{fr.statutCompte.DESACTIVE}</option>
                 </select>

@@ -7,6 +7,7 @@ use App\Enums\StatutCompte;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class ClientService
 {
@@ -32,7 +33,7 @@ class ClientService
             'adresse' => $data['adresse'] ?? null,
             'password' => $data['mot_de_passe_temporaire'], // hashed by the model cast
             'role' => Role::CLIENT,
-            'statut' => StatutCompte::ACTIF,
+            'statut' => StatutCompte::EN_ATTENTE_CONTRAT,
             'doit_changer_mot_de_passe' => true,
         ]);
     }
@@ -40,10 +41,19 @@ class ClientService
     /** RG13: disabling a client revokes all his tokens but keeps his data. */
     public function modifier(User $client, array $data): User
     {
+        if (
+            ($data['statut'] ?? null) === StatutCompte::ACTIF->value
+            && ! $client->contrats()->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'statut' => ["Un contrat doit être créé avant l'activation du compte."],
+            ]);
+        }
+
         $client->fill($data);
         $client->save();
 
-        if ($client->statut === StatutCompte::DESACTIVE) {
+        if (! $client->isActif()) {
             $client->tokens()->delete();
         }
 

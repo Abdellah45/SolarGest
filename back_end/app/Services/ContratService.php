@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\StatutCompte;
 use App\Exceptions\ApiException;
 use App\Models\Contrat;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ContratService
@@ -29,15 +31,23 @@ class ContratService
 
     public function creer(array $data): Contrat
     {
-        $contrat = Contrat::create([
-            'reference' => $data['reference'],
-            'client_id' => $data['client_id'],
-            'centrale_id' => $data['centrale_id'],
-            'date_debut' => $data['date_debut'],
-            'date_fin' => $data['date_fin'] ?? null,
-        ]);
+        return DB::transaction(function () use ($data): Contrat {
+            $client = User::query()->lockForUpdate()->findOrFail($data['client_id']);
+            $contrat = Contrat::create([
+                'reference' => $data['reference'],
+                'client_id' => $client->id,
+                'centrale_id' => $data['centrale_id'],
+                'date_debut' => $data['date_debut'],
+                'date_fin' => $data['date_fin'] ?? null,
+            ]);
 
-        return $contrat->load(self::RELATIONS);
+            if ($client->statut === StatutCompte::EN_ATTENTE_CONTRAT) {
+                $client->statut = StatutCompte::ACTIF;
+                $client->save();
+            }
+
+            return $contrat->load(self::RELATIONS);
+        });
     }
 
     public function modifier(Contrat $contrat, array $data): Contrat

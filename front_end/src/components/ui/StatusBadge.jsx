@@ -1,6 +1,11 @@
 import { fr } from "../../i18n/fr";
 
 const STATUS_MAP = {
+  EN_ATTENTE_CONTRAT: {
+    label: fr.statutCompte.EN_ATTENTE_CONTRAT,
+    className: "sg-badge-amber",
+    dot: "#d97706",
+  },
   ACTIF: { label: fr.statutCompte.ACTIF, className: "sg-badge-success", dot: "#15803d" },
   DESACTIVE: { label: fr.statutCompte.DESACTIVE, className: "sg-badge-danger", dot: "#c4121f" },
   NON_TRAITEE: { label: fr.statutAlerte.NON_TRAITEE, className: "sg-badge-danger", dot: "#c4121f" },

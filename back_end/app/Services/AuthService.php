@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StatutCompte;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -31,6 +32,14 @@ class AuthService
         }
 
         $this->reinitialiserEchecs($email);
+
+        if ($user->statut === StatutCompte::EN_ATTENTE_CONTRAT) {
+            throw new ApiException(
+                403,
+                'CONTRAT_REQUIS',
+                'Un contrat doit être créé pour ce compte avant sa première connexion.',
+            );
+        }
 
         if (! $user->isActif()) {
             throw new ApiException(403, 'COMPTE_DESACTIVE', "Ce compte est désactivé. Contactez l'administrateur.");

@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MdCheckCircle, MdError, MdLockReset, MdLogout, MdWarning } from "react-icons/md";
+import {
+  MdCheckCircle,
+  MdError,
+  MdLockReset,
+  MdLogout,
+  MdVisibility,
+  MdVisibilityOff,
+  MdWarning,
+} from "react-icons/md";
 import { changePassword } from "../../api/auth";
 import { extractFieldErrors } from "../../api/client";
 import logo from "../../assets/SolarGest_Logo.png";
@@ -16,6 +24,11 @@ export default function ChangePasswordPage() {
   const [motDePasseActuel, setMotDePasseActuel] = useState("");
   const [nouveauMotDePasse, setNouveauMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [visiblePasswords, setVisiblePasswords] = useState({
+    actuel: false,
+    nouveau: false,
+    confirmation: false,
+  });
   const [fieldErrors, setFieldErrors] = useState({});
   const [globalError, setGlobalError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -148,15 +161,27 @@ export default function ChangePasswordPage() {
           <label className="sg-label" htmlFor="mot_de_passe_actuel">
             {fr.auth.motDePasseActuel}
           </label>
-          <input
-            id="mot_de_passe_actuel"
-            type="password"
-            className={`sg-input ${fieldErrors.mot_de_passe_actuel ? "sg-input-error" : ""}`}
-            value={motDePasseActuel}
-            onChange={(e) => setMotDePasseActuel(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              id="mot_de_passe_actuel"
+              type={visiblePasswords.actuel ? "text" : "password"}
+              className={`sg-input ${fieldErrors.mot_de_passe_actuel ? "sg-input-error" : ""}`}
+              value={motDePasseActuel}
+              onChange={(e) => setMotDePasseActuel(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="sg-btn sg-btn-outline"
+              aria-label={visiblePasswords.actuel ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              onClick={() =>
+                setVisiblePasswords((visible) => ({ ...visible, actuel: !visible.actuel }))
+              }
+            >
+              {visiblePasswords.actuel ? <MdVisibilityOff /> : <MdVisibility />}
+            </button>
+          </div>
           {fieldErrors.mot_de_passe_actuel && (
             <span className="sg-field-error">{fieldErrors.mot_de_passe_actuel}</span>
           )}
@@ -166,16 +191,28 @@ export default function ChangePasswordPage() {
           <label className="sg-label" htmlFor="nouveau_mot_de_passe">
             {fr.auth.nouveauMotDePasse}
           </label>
-          <input
-            id="nouveau_mot_de_passe"
-            type="password"
-            className={`sg-input ${fieldErrors.nouveau_mot_de_passe ? "sg-input-error" : ""}`}
-            value={nouveauMotDePasse}
-            onChange={(e) => setNouveauMotDePasse(e.target.value)}
-            autoComplete="new-password"
-            minLength={10}
-            required
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              id="nouveau_mot_de_passe"
+              type={visiblePasswords.nouveau ? "text" : "password"}
+              className={`sg-input ${fieldErrors.nouveau_mot_de_passe ? "sg-input-error" : ""}`}
+              value={nouveauMotDePasse}
+              onChange={(e) => setNouveauMotDePasse(e.target.value)}
+              autoComplete="new-password"
+              minLength={10}
+              required
+            />
+            <button
+              type="button"
+              className="sg-btn sg-btn-outline"
+              aria-label={visiblePasswords.nouveau ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              onClick={() =>
+                setVisiblePasswords((visible) => ({ ...visible, nouveau: !visible.nouveau }))
+              }
+            >
+              {visiblePasswords.nouveau ? <MdVisibilityOff /> : <MdVisibility />}
+            </button>
+          </div>
           <span className="sg-field-hint">{fr.auth.longueurMinMotDePasse}</span>
           {fieldErrors.nouveau_mot_de_passe && (
             <span className="sg-field-error">{fieldErrors.nouveau_mot_de_passe}</span>
@@ -186,16 +223,33 @@ export default function ChangePasswordPage() {
           <label className="sg-label" htmlFor="confirmation">
             {fr.auth.confirmationMotDePasse}
           </label>
-          <input
-            id="confirmation"
-            type="password"
-            className={`sg-input ${fieldErrors.confirmation ? "sg-input-error" : ""}`}
-            value={confirmation}
-            onChange={(e) => setConfirmation(e.target.value)}
-            autoComplete="new-password"
-            minLength={10}
-            required
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              id="confirmation"
+              type={visiblePasswords.confirmation ? "text" : "password"}
+              className={`sg-input ${fieldErrors.confirmation ? "sg-input-error" : ""}`}
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              autoComplete="new-password"
+              minLength={10}
+              required
+            />
+            <button
+              type="button"
+              className="sg-btn sg-btn-outline"
+              aria-label={
+                visiblePasswords.confirmation ? "Masquer le mot de passe" : "Afficher le mot de passe"
+              }
+              onClick={() =>
+                setVisiblePasswords((visible) => ({
+                  ...visible,
+                  confirmation: !visible.confirmation,
+                }))
+              }
+            >
+              {visiblePasswords.confirmation ? <MdVisibilityOff /> : <MdVisibility />}
+            </button>
+          </div>
           {fieldErrors.confirmation && (
             <span className="sg-field-error">{fieldErrors.confirmation}</span>
           )}
@@ -204,7 +258,7 @@ export default function ChangePasswordPage() {
         <div className="sg-form-actions">
           {isMandatory ? (
             <button type="button" className="sg-btn sg-btn-outline" onClick={handleLogout}>
-              <MdLogout /> {fr.nav.deconnexion}
+              <MdLogout /> {fr.auth.annulerEtSeDeconnecter}
             </button>
           ) : (
             <button

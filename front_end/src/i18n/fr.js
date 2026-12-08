@@ -9,6 +9,7 @@ export const fr = {
   },
 
   statutCompte: {
+    EN_ATTENTE_CONTRAT: "En attente de contrat",
     ACTIF: "Actif",
     DESACTIVE: "Désactivé",
   },
@@ -87,6 +88,7 @@ export const fr = {
     nouveauMotDePasse: "Nouveau mot de passe",
     confirmationMotDePasse: "Confirmer le nouveau mot de passe",
     enregistrerNouveauMotDePasse: "Enregistrer le nouveau mot de passe",
+    annulerEtSeDeconnecter: "Annuler et se déconnecter",
     longueurMinMotDePasse: "Le mot de passe doit contenir au moins 10 caractères.",
     motsDePasseDifferents: "La confirmation ne correspond pas au nouveau mot de passe.",
     motDePasseModifie: "Votre mot de passe a été modifié avec succès.",

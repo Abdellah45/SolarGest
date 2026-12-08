@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\StatutCompte;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -58,6 +59,24 @@ class AuthTest extends TestCase
 
         $this->login('d@test.ma', 'Secret-12345')->assertStatus(403)->assertJson(['code' => 'COMPTE_DESACTIVE']);
         $this->login('d@test.ma', 'bad-password')->assertStatus(401)->assertJson(['code' => 'IDENTIFIANTS_INVALIDES']);
+    }
+
+    public function test_client_waiting_for_contract_cannot_log_in(): void
+    {
+        $client = User::factory()->client()->enAttenteContrat()->create([
+            'email' => 'pending@test.ma',
+            'password' => 'Secret-12345',
+        ]);
+
+        $this->login('pending@test.ma', 'Secret-12345')
+            ->assertForbidden()
+            ->assertJson([
+                'code' => 'CONTRAT_REQUIS',
+                'message' => 'Un contrat doit être créé pour ce compte avant sa première connexion.',
+            ]);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertSame(StatutCompte::EN_ATTENTE_CONTRAT, $client->refresh()->statut);
     }
 
     public function test_five_failures_lock_the_email_for_fifteen_minutes(): void

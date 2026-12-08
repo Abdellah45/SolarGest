@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\StatutCompte;
+use App\Models\Contrat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -55,12 +57,36 @@ class ClientTest extends TestCase
 
         $response = $this->postJson('/api/v1/clients', $this->payload())
             ->assertStatus(201)
-            ->assertJson(['nom' => 'Société Atlas', 'email' => 'atlas@test.ma', 'role' => 'CLIENT', 'statut' => 'ACTIF', 'doit_changer_mot_de_passe' => true])
+            ->assertJson(['nom' => 'Société Atlas', 'email' => 'atlas@test.ma', 'role' => 'CLIENT', 'statut' => 'EN_ATTENTE_CONTRAT', 'doit_changer_mot_de_passe' => true])
             ->assertJsonMissingPath('password')
             ->assertJsonMissingPath('mot_de_passe_temporaire');
 
         $client = User::findOrFail($response->json('id'));
         $this->assertTrue(Hash::check('Temp-1234567', $client->password));
+    }
+
+    public function test_client_waiting_for_contract_cannot_be_manually_activated(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->enAttenteContrat()->create();
+
+        $this->patchJson("/api/v1/clients/{$client->id}", ['statut' => 'ACTIF'])
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.statut.0', "Un contrat doit être créé avant l'activation du compte.");
+
+        $this->assertSame(StatutCompte::EN_ATTENTE_CONTRAT, $client->refresh()->statut);
+    }
+
+    public function test_client_without_contract_cannot_be_manually_reactivated(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->desactive()->create();
+
+        $this->patchJson("/api/v1/clients/{$client->id}", ['statut' => 'ACTIF'])
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.statut.0', "Un contrat doit être créé avant l'activation du compte.");
+
+        $this->assertSame(StatutCompte::DESACTIVE, $client->refresh()->statut);
     }
 
     public function test_create_duplicate_email_gives_409_even_with_different_case(): void
@@ -102,6 +128,7 @@ class ClientTest extends TestCase
     {
         $this->actingAsAdmin();
         $client = User::factory()->client()->create();
+        Contrat::factory()->create(['client_id' => $client->id]);
         $client->createToken('api');
 
         $this->patchJson("/api/v1/clients/{$client->id}", ['statut' => 'DESACTIVE'])

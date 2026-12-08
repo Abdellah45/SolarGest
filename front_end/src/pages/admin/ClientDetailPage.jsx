@@ -7,6 +7,8 @@ import {
   MdContentCopy,
   MdEdit,
   MdLockReset,
+  MdVisibility,
+  MdVisibilityOff,
 } from "react-icons/md";
 import { extractFieldErrors } from "../../api/client";
 import { listClients, resetClientPassword, updateClient } from "../../api/clients";
@@ -55,6 +57,10 @@ export default function ClientDetailPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetPwd, setResetPwd] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
+  const [visibleResetPasswords, setVisibleResetPasswords] = useState({
+    password: false,
+    confirmation: false,
+  });
   const [resetError, setResetError] = useState("");
   const [resetSubmitting, setResetSubmitting] = useState(false);
 
@@ -217,6 +223,8 @@ export default function ClientDetailPage() {
   }
 
   const isActive = client.statut === "ACTIF";
+  const isWaitingForContract = client.statut === "EN_ATTENTE_CONTRAT";
+  const canReactivate = client.statut === "DESACTIVE" && clientContrats.length > 0;
 
   return (
     <div className="sg-page">
@@ -257,7 +265,16 @@ export default function ClientDetailPage() {
             </h2>
             <StatusBadge value={client.statut} />
           </div>
-
+          {isWaitingForContract && (
+            <p className="sg-field-hint">
+              Le compte sera activé automatiquement après la création de son premier contrat.
+            </p>
+          )}
+          {client.statut === "DESACTIVE" && clientContrats.length === 0 && (
+            <p className="sg-field-hint">
+              Un contrat doit être créé avant de pouvoir activer ce compte.
+            </p>
+          )}
           <div className="sg-table-actions" style={{ flexWrap: "wrap" }}>
             <button type="button" className="sg-btn sg-btn-outline sg-btn-sm" onClick={openEdit}>
               <MdEdit size={16} /> {fr.common.modifier}
@@ -268,20 +285,23 @@ export default function ClientDetailPage() {
               onClick={() => {
                 setResetPwd("");
                 setResetConfirm("");
+                setVisibleResetPasswords({ password: false, confirmation: false });
                 setResetError("");
                 setResetOpen(true);
               }}
             >
               <MdLockReset size={16} /> Réinitialiser le mot de passe
             </button>
-            <button
-              type="button"
-              className={`sg-btn sg-btn-sm ${isActive ? "sg-btn-danger" : "sg-btn-success"}`}
-              onClick={() => setStatusDialogOpen(true)}
-            >
-              {isActive ? <MdBlock size={16} /> : <MdCheckCircle size={16} />}
-              {isActive ? "Désactiver le compte" : "Réactiver le compte"}
-            </button>
+            {(isActive || canReactivate) && (
+              <button
+                type="button"
+                className={`sg-btn sg-btn-sm ${isActive ? "sg-btn-danger" : "sg-btn-success"}`}
+                onClick={() => setStatusDialogOpen(true)}
+              >
+                {isActive ? <MdBlock size={16} /> : <MdCheckCircle size={16} />}
+                {isActive ? "Désactiver le compte" : "Réactiver le compte"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -402,15 +422,34 @@ export default function ClientDetailPage() {
             <label className="sg-label" htmlFor="reset-pwd">
               Nouveau mot de passe temporaire *
             </label>
-            <input
-              id="reset-pwd"
-              type="password"
-              className="sg-input"
-              value={resetPwd}
-              onChange={(e) => setResetPwd(e.target.value)}
-              minLength={10}
-              required
-            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id="reset-pwd"
+                type={visibleResetPasswords.password ? "text" : "password"}
+                className="sg-input"
+                value={resetPwd}
+                onChange={(e) => setResetPwd(e.target.value)}
+                minLength={10}
+                required
+              />
+              <button
+                type="button"
+                className="sg-btn sg-btn-outline"
+                aria-label={
+                  visibleResetPasswords.password
+                    ? "Masquer le mot de passe"
+                    : "Afficher le mot de passe"
+                }
+                onClick={() =>
+                  setVisibleResetPasswords((visible) => ({
+                    ...visible,
+                    password: !visible.password,
+                  }))
+                }
+              >
+                {visibleResetPasswords.password ? <MdVisibilityOff /> : <MdVisibility />}
+              </button>
+            </div>
             <span className="sg-field-hint">{fr.auth.longueurMinMotDePasse}</span>
           </div>
 
@@ -418,15 +457,34 @@ export default function ClientDetailPage() {
             <label className="sg-label" htmlFor="reset-confirm">
               Confirmer le mot de passe temporaire *
             </label>
-            <input
-              id="reset-confirm"
-              type="password"
-              className="sg-input"
-              value={resetConfirm}
-              onChange={(e) => setResetConfirm(e.target.value)}
-              minLength={10}
-              required
-            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id="reset-confirm"
+                type={visibleResetPasswords.confirmation ? "text" : "password"}
+                className="sg-input"
+                value={resetConfirm}
+                onChange={(e) => setResetConfirm(e.target.value)}
+                minLength={10}
+                required
+              />
+              <button
+                type="button"
+                className="sg-btn sg-btn-outline"
+                aria-label={
+                  visibleResetPasswords.confirmation
+                    ? "Masquer le mot de passe"
+                    : "Afficher le mot de passe"
+                }
+                onClick={() =>
+                  setVisibleResetPasswords((visible) => ({
+                    ...visible,
+                    confirmation: !visible.confirmation,
+                  }))
+                }
+              >
+                {visibleResetPasswords.confirmation ? <MdVisibilityOff /> : <MdVisibility />}
+              </button>
+            </div>
           </div>
 
           <div className="sg-form-actions">

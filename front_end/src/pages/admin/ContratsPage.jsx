@@ -66,6 +66,11 @@ export default function ContratsPage() {
 
     setSubmitting(true);
     try {
+      const selectedClient = data.clients.find((client) => String(client.id) === form.client_id);
+      const activatesClient = selectedClient?.statut === "EN_ATTENTE_CONTRAT";
+      const disabledWithoutContract =
+        selectedClient?.statut === "DESACTIVE" &&
+        !data.contrats.some((contract) => contract.client.id === selectedClient.id);
       const created = await createContrat({
         reference: form.reference.trim(),
         client_id: Number(form.client_id),
@@ -74,7 +79,12 @@ export default function ContratsPage() {
         date_fin: form.date_fin || null,
       });
       setCreateOpen(false);
-      setSuccessMsg(`Contrat « ${created.reference} » créé avec succès.`);
+      const statusMessage = activatesClient
+        ? " Le compte client a été activé automatiquement."
+        : disabledWithoutContract
+          ? " Le compte reste désactivé ; réactivez-le depuis sa fiche après la création du contrat."
+          : "";
+      setSuccessMsg(`Contrat « ${created.reference} » créé avec succès.${statusMessage}`);
       await reload();
     } catch (err) {
       const fields = extractFieldErrors(err);
@@ -201,6 +211,11 @@ export default function ContratsPage() {
               {data.clients.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.nom} ({c.email})
+                  {c.statut === "EN_ATTENTE_CONTRAT"
+                    ? ` — ${fr.statutCompte.EN_ATTENTE_CONTRAT}`
+                    : c.statut === "DESACTIVE"
+                      ? ` — ${fr.statutCompte.DESACTIVE}`
+                      : ""}
                 </option>
               ))}
             </select>

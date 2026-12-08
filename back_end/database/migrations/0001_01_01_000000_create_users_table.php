@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('password');
             $table->string('role', 20);                                  // ADMINISTRATEUR | CLIENT
-            $table->string('statut', 20)->default('ACTIF');              // ACTIF | DESACTIVE
+            $table->string('statut', 20)->default('ACTIF');              // EN_ATTENTE_CONTRAT | ACTIF | DESACTIVE
             $table->boolean('doit_changer_mot_de_passe')->default(false);
             $table->string('telephone', 30)->nullable();                 // clients only
             $table->string('adresse', 255)->nullable();                  // clients only

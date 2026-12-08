@@ -42,6 +42,11 @@ class UserFactory extends Factory
         return $this->state(fn () => ['statut' => StatutCompte::DESACTIVE]);
     }
 
+    public function enAttenteContrat(): static
+    {
+        return $this->state(fn () => ['statut' => StatutCompte::EN_ATTENTE_CONTRAT]);
+    }
+
     public function motDePasseTemporaire(): static
     {
         return $this->state(fn () => ['doit_changer_mot_de_passe' => true]);
