@@ -59,4 +59,5 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // Simulator (API key, no user account)
+Route::get('simulateur/equipements', [SimulateurController::class, 'equipements'])->middleware('api.key');
 Route::post('simulateur/releves', [SimulateurController::class, 'store'])->middleware('api.key');
