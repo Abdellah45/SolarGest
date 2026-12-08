@@ -96,4 +96,43 @@ class RapportTest extends TestCase
         $this->getJson('/api/v1/rapports/consommation.pdf?contrat_id=99999&du=2026-06-01&au=2026-06-30')->assertStatus(404);
         $this->getJson('/api/v1/rapports/consommation.pdf?du=2026-06-01&au=2026-06-30')->assertStatus(422);
     }
+
+    public function test_consumption_report_shows_month_range_coverage_and_measured_values(): void
+    {
+        $contrat = Contrat::factory()->create([
+            'date_debut' => '2026-03-15',
+            'date_fin' => '2026-08-31',
+        ]);
+        Consommation::factory()->create([
+            'contrat_id' => $contrat->id,
+            'periode' => '2026-03-01',
+            'energie_kwh' => 1234.5,
+        ]);
+        Consommation::factory()->create([
+            'contrat_id' => $contrat->id,
+            'periode' => '2026-04-01',
+            'energie_kwh' => 310,
+        ]);
+        Consommation::factory()->create([
+            'contrat_id' => $contrat->id,
+            'periode' => '2026-08-01',
+            'energie_kwh' => 789.5,
+        ]);
+
+        $donnees = app(RapportService::class)->donneesConsommation($contrat, '2026-03-01', '2026-08-31');
+        $html = preg_replace('/\s+/', ' ', view('pdf.consommation', $donnees)->render());
+
+        $this->assertSame(
+            ['2026-03-15', '2026-04-01', '2026-08-01'],
+            array_column($donnees['mois'], 'debut_couvert'),
+        );
+        $this->assertSame(
+            ['2026-03-31', '2026-04-30', '2026-08-31'],
+            array_column($donnees['mois'], 'fin_couvert'),
+        );
+        $this->assertSame(2334.0, $donnees['total_kwh']);
+        $this->assertStringContainsString('de mars 2026 à août 2026', $html);
+        $this->assertStringContainsString('Période couverte : du 15/03/2026 au 31/03/2026', $html);
+        $this->assertStringContainsString('1 234,50 kWh', $html);
+    }
 }

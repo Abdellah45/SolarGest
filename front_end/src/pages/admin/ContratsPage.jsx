@@ -10,7 +10,7 @@ import DataTable from "../../components/ui/DataTable";
 import Modal from "../../components/ui/Modal";
 import { useAsync } from "../../hooks/useAsync";
 import { fr } from "../../i18n/fr";
-import { formatDate } from "../../utils/formatters";
+import { formatDate, isLastDayOfMonth } from "../../utils/formatters";
 
 export default function ContratsPage() {
   const fetchAll = useCallback(async () => {
@@ -59,6 +59,10 @@ export default function ContratsPage() {
       setFieldErrors({
         date_fin: "La date de fin ne peut pas être antérieure à la date de début.",
       });
+      return;
+    }
+    if (form.date_fin && !isLastDayOfMonth(form.date_fin)) {
+      setFieldErrors({ date_fin: "La date de fin doit être le dernier jour du mois." });
       return;
     }
 
@@ -265,6 +269,10 @@ export default function ContratsPage() {
               )}
             </div>
           </div>
+          <p className="sg-field-hint">
+            La date de début peut être n&apos;importe quel jour. La date de fin, si elle est
+            renseignée, doit être le dernier jour d&apos;un mois.
+          </p>
 
           <div className="sg-form-actions">
             <button

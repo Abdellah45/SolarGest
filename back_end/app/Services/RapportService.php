@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Centrale;
+use App\Models\Consommation;
 use App\Models\Contrat;
 use App\Models\Releve;
 use App\Support\Periode;
@@ -49,10 +50,25 @@ class RapportService
     {
         $contrat->loadMissing(['client:id,nom', 'centrale:id,nom']);
 
-        $mois = $this->consommations->lister($contrat, $du, $au)->map(fn ($c) => [
-            'periode' => $c->periode->toDateString(),
-            'energie_kwh' => (float) $c->energie_kwh,
-        ])->all();
+        $dateDebutContrat = CarbonImmutable::parse($contrat->date_debut);
+        $dateFinContrat = $contrat->date_fin
+            ? CarbonImmutable::parse($contrat->date_fin)
+            : null;
+        $mois = $this->consommations->lister($contrat, $du, $au)
+            ->map(function (Consommation $consommation) use ($dateDebutContrat, $dateFinContrat): array {
+                $debutMois = CarbonImmutable::parse($consommation->periode)->startOfMonth();
+                $finMois = $debutMois->endOfMonth();
+                $debutCouvert = $dateDebutContrat > $debutMois ? $dateDebutContrat : $debutMois;
+                $finCouvert = $dateFinContrat && $dateFinContrat < $finMois ? $dateFinContrat : $finMois;
+
+                return [
+                    'periode' => $consommation->periode->toDateString(),
+                    'debut_couvert' => $debutCouvert->toDateString(),
+                    'fin_couvert' => $finCouvert->toDateString(),
+                    'energie_kwh' => (float) $consommation->energie_kwh,
+                ];
+            })
+            ->all();
 
         return [
             'contrat' => $contrat,

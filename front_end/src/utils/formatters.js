@@ -38,6 +38,14 @@ export function formatDate(value) {
   return dateFormatter.format(parsed);
 }
 
+export function isLastDayOfMonth(value) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/.exec(value);
+  if (!match) return false;
+
+  const lastDay = new Date(Number(match[1]), Number(match[2]), 0).getDate();
+  return value.endsWith(`-${String(lastDay).padStart(2, "0")}`);
+}
+
 export function formatDateTime(value) {
   if (!value) return "—";
   const parsed = new Date(value);

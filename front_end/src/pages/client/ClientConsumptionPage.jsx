@@ -1,28 +1,40 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { MdElectricMeter, MdPictureAsPdf } from "react-icons/md";
 import { listContratConsommations } from "../../api/consommations";
 import { listMyContrats } from "../../api/contrats";
+import { downloadConsumptionPdf } from "../../api/rapports";
 import BarChart from "../../components/charts/BarChart";
 import AlertBanner from "../../components/ui/AlertBanner";
 import DataTable from "../../components/ui/DataTable";
-import DateRangePicker from "../../components/ui/DateRangePicker";
+import MonthRangePicker from "../../components/ui/MonthRangePicker";
 import KpiCard from "../../components/ui/KpiCard";
 import { fr } from "../../i18n/fr";
+import {
+  formatMonth,
+  getContractMonthCoverage,
+  monthToEndDate,
+  monthToStartDate,
+} from "../../utils/consommation";
 import { formatDate, formatKwh } from "../../utils/formatters";
 
 export default function ClientConsumptionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialContratId] = useState(() => searchParams.get("contratId") || "");
   const [contrats, setContrats] = useState([]);
-  const [selectedContratId, setSelectedContratId] = useState(searchParams.get("contratId") || "");
-  const [du, setDu] = useState("");
-  const [au, setAu] = useState("");
+  const [selectedContratId, setSelectedContratId] = useState(initialContratId);
+  const [moisDu, setMoisDu] = useState("");
+  const [moisAu, setMoisAu] = useState("");
+  const [plageAppliquee, setPlageAppliquee] = useState(null);
   const [consommations, setConsommations] = useState([]);
   const [loadingInit, setLoadingInit] = useState(true);
   const [loadingList, setLoadingList] = useState(false);
   const [error, setError] = useState("");
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const [pdfSuccess, setPdfSuccess] = useState("");
 
-  const loadConsumptions = useCallback(async (contratId, fromDate, toDate) => {
+  const loadConsumptions = useCallback(async (contratId, fromMonth, toMonth) => {
     if (!contratId) {
       setConsommations([]);
       return;
@@ -31,8 +43,8 @@ export default function ClientConsumptionPage() {
     setError("");
     try {
       const items = await listContratConsommations(Number(contratId), {
-        du: fromDate || undefined,
-        au: toDate || undefined,
+        du: monthToStartDate(fromMonth),
+        au: monthToEndDate(toMonth),
       });
       setConsommations(items);
     } catch (err) {
@@ -48,10 +60,9 @@ export default function ClientConsumptionPage() {
       .then((list) => {
         if (!active) return;
         setContrats(list);
-        const paramId = searchParams.get("contratId");
         const initialId =
-          paramId && list.some((c) => String(c.id) === paramId)
-            ? paramId
+          initialContratId && list.some((c) => String(c.id) === initialContratId)
+            ? initialContratId
             : list[0]?.id
               ? String(list[0].id)
               : "";
@@ -70,12 +81,44 @@ export default function ClientConsumptionPage() {
     return () => {
       active = false;
     };
-  }, [loadConsumptions, searchParams]);
+  }, [initialContratId, loadConsumptions]);
 
   const selectedContrat = useMemo(
     () => contrats.find((c) => String(c.id) === selectedContratId) || null,
     [contrats, selectedContratId]
   );
+
+  function handleApplyHistory() {
+    if (!selectedContratId || !moisDu || !moisAu || moisAu < moisDu) {
+      setError("Sélectionnez une plage de mois valide.");
+      return;
+    }
+
+    const plage = { du: moisDu, au: moisAu };
+    setPlageAppliquee(plage);
+    setPdfError("");
+    setPdfSuccess("");
+    loadConsumptions(selectedContratId, plage.du, plage.au);
+  }
+
+  async function handleExportPdf() {
+    if (!plageAppliquee || !selectedContratId) return;
+    setPdfError("");
+    setPdfSuccess("");
+    setPdfLoading(true);
+    try {
+      const file = await downloadConsumptionPdf({
+        contrat_id: Number(selectedContratId),
+        du: monthToStartDate(plageAppliquee.du),
+        au: monthToEndDate(plageAppliquee.au),
+      });
+      setPdfSuccess(`Rapport téléchargé : ${file}`);
+    } catch (err) {
+      setPdfError(err?.message || fr.common.erreurInattendue);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   const totalKwh = useMemo(
     () => consommations.reduce((sum, c) => sum + (Number(c.energie_kwh) || 0), 0),
@@ -88,7 +131,7 @@ export default function ClientConsumptionPage() {
         .sort((a, b) => String(a.periode).localeCompare(String(b.periode)))
         .map((c) => ({
           key: c.id,
-          label: formatDate(c.periode),
+          label: formatMonth(c.periode),
           value: Number(c.energie_kwh) || 0,
         })),
     [consommations]
@@ -96,7 +139,26 @@ export default function ClientConsumptionPage() {
 
   const columns = useMemo(
     () => [
-      { key: "periode", label: "Période", sortable: true, render: (r) => formatDate(r.periode) },
+      {
+        key: "periode",
+        label: "Mois",
+        sortable: true,
+        render: (row) => {
+          const couverture = getContractMonthCoverage(selectedContrat, row.periode);
+
+          return (
+            <div>
+              <strong>{formatMonth(row.periode)}</strong>
+              {couverture && (
+                <div className="sg-field-hint">
+                  Dates couvertes : du {formatDate(couverture.debut)} au {formatDate(couverture.fin)}
+                  {couverture.partielle ? " (mois partiel)" : ""}
+                </div>
+              )}
+            </div>
+          );
+        },
+      },
       {
         key: "energie_kwh",
         label: "Énergie consommée",
@@ -104,7 +166,7 @@ export default function ClientConsumptionPage() {
         render: (r) => <strong>{formatKwh(r.energie_kwh)}</strong>,
       },
     ],
-    []
+    [selectedContrat]
   );
 
   return (
@@ -113,7 +175,9 @@ export default function ClientConsumptionPage() {
         <AlertBanner
           variant="error"
           message={error}
-          onRetry={() => loadConsumptions(selectedContratId, du, au)}
+          onRetry={() =>
+            loadConsumptions(selectedContratId, plageAppliquee?.du || "", plageAppliquee?.au || "")
+          }
         />
       )}
 
@@ -141,7 +205,7 @@ export default function ClientConsumptionPage() {
                 setSelectedContratId(val);
                 if (val) setSearchParams({ contratId: val });
                 else setSearchParams({});
-                loadConsumptions(val, du, au);
+                loadConsumptions(val, plageAppliquee?.du || "", plageAppliquee?.au || "");
               }}
             >
               {contrats.length === 0 ? (
@@ -156,24 +220,33 @@ export default function ClientConsumptionPage() {
             </select>
           </div>
 
-          <DateRangePicker
-            du={du}
-            au={au}
-            onChangeDu={setDu}
-            onChangeAu={setAu}
-            onApply={() => loadConsumptions(selectedContratId, du, au)}
+          <MonthRangePicker
+            du={moisDu}
+            au={moisAu}
+            onChangeDu={setMoisDu}
+            onChangeAu={setMoisAu}
+            onApply={handleApplyHistory}
             loading={loadingList}
           />
 
           {selectedContratId && (
-            <Link
-              to={`/client/rapports?contratId=${selectedContratId}`}
+            <button
+              type="button"
               className="sg-btn sg-btn-amber"
+              onClick={handleExportPdf}
+              disabled={!plageAppliquee || pdfLoading}
             >
-              <MdPictureAsPdf size={18} /> Exporter le rapport PDF
-            </Link>
+              <MdPictureAsPdf size={18} />{" "}
+              {pdfLoading ? fr.common.chargement : "Exporter le rapport PDF"}
+            </button>
           )}
         </div>
+        <p className="sg-field-hint">
+          Choisissez les mois, appliquez la plage, puis exportez le PDF correspondant à
+          l&apos;historique affiché.
+        </p>
+        {pdfError && <AlertBanner variant="error" message={pdfError} />}
+        {pdfSuccess && <AlertBanner variant="success" message={pdfSuccess} />}
       </div>
 
       {selectedContrat && (

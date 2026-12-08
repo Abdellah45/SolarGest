@@ -61,12 +61,21 @@ class ConsommationTest extends TestCase
     public function test_month_must_overlap_the_contract(): void
     {
         $this->actingAsAdmin();
-        $contrat = Contrat::factory()->create(['date_debut' => '2026-03-15', 'date_fin' => '2026-04-10']);
+        $contrat = Contrat::factory()->create(['date_debut' => '2026-03-15', 'date_fin' => '2026-04-30']);
 
         $this->envoyerConsommation($contrat, '2026-02-01', 1)->assertStatus(422)->assertJsonStructure(['erreurs' => ['periode']]);
-        $this->envoyerConsommation($contrat, '2026-03-01', 1)->assertStatus(201);
-        $this->envoyerConsommation($contrat, '2026-04-01', 1)->assertStatus(201);
+        $this->envoyerConsommation($contrat, '2026-03-01', 120)->assertCreated();
+        $this->envoyerConsommation($contrat, '2026-04-01', 310)->assertCreated();
         $this->envoyerConsommation($contrat, '2026-05-01', 1)->assertStatus(422);
+
+        $this->assertSame(
+            ['2026-03-01', '2026-04-01'],
+            Consommation::orderBy('periode')->pluck('periode')->map(fn ($periode) => $periode->toDateString())->all(),
+        );
+        $this->assertSame(
+            [120.0, 310.0],
+            Consommation::orderBy('periode')->pluck('energie_kwh')->map(fn ($energie) => (float) $energie)->all(),
+        );
     }
 
     public function test_list_is_oldest_first_and_filtered_by_overlapping_months(): void
@@ -80,7 +89,7 @@ class ConsommationTest extends TestCase
         $all = $this->getJson("/api/v1/contrats/{$contrat->id}/consommations")->assertOk();
         $this->assertSame(['2026-02-01', '2026-03-01', '2026-04-01'], array_column($all->json('data'), 'periode'));
 
-        $r = $this->getJson("/api/v1/contrats/{$contrat->id}/consommations?du=2026-03-15&au=2026-04-30")->assertOk();
+        $r = $this->getJson("/api/v1/contrats/{$contrat->id}/consommations?du=2026-03-01&au=2026-04-30")->assertOk();
         $this->assertSame(['2026-03-01', '2026-04-01'], array_column($r->json('data'), 'periode'));
 
         $r = $this->getJson("/api/v1/contrats/{$contrat->id}/consommations?au=2026-03-01")->assertOk();

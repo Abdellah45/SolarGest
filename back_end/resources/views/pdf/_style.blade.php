@@ -9,6 +9,7 @@
     table.donnees td { border-bottom: 1px solid #e5e7eb; padding: 5px 8px; }
     .droite { text-align: right; }
     .vide { color: #9ca3af; font-style: italic; }
+    .couverture { margin-top: 3px; color: #6b7280; font-size: 10px; }
     .total { font-size: 14px; font-weight: bold; margin: 12px 0; }
     .pied { margin-top: 24px; font-size: 10px; color: #9ca3af; }
 </style>

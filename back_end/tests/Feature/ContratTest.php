@@ -7,6 +7,7 @@ use App\Models\Centrale;
 use App\Models\Contrat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ContratTest extends TestCase
@@ -60,6 +61,77 @@ class ContratTest extends TestCase
         $reference = $response->json('reference');
         $this->assertMatchesRegularExpression('/^CONT-2026-\d{4,}$/', $reference);
         $this->assertDatabaseHas('contrats', ['reference' => $reference]);
+    }
+
+    public static function validMonthEndDates(): array
+    {
+        return [
+            'common year February' => ['2026-02-28'],
+            'leap year February' => ['2024-02-29'],
+            'thirty-day month' => ['2026-04-30'],
+        ];
+    }
+
+    #[DataProvider('validMonthEndDates')]
+    public function test_create_accepts_a_month_end_date(string $dateFin): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $centrale = Centrale::factory()->create();
+        $dateDebut = substr($dateFin, 0, 7).'-15';
+
+        $response = $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, [
+            'date_debut' => $dateDebut,
+            'date_fin' => $dateFin,
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('date_debut', $dateDebut)
+            ->assertJsonPath('date_fin', $dateFin);
+
+        $this->assertModelExists(Contrat::findOrFail($response->json('id')));
+    }
+
+    public function test_create_accepts_an_arbitrary_start_date_and_null_end_date(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, [
+            'date_debut' => '2026-03-15',
+            'date_fin' => null,
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('date_debut', '2026-03-15')
+            ->assertJsonPath('date_fin', null);
+    }
+
+    public function test_create_rejects_an_end_date_in_the_middle_of_a_month(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, [
+            'date_debut' => '2026-03-01',
+            'date_fin' => '2026-03-30',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.date_fin.0', 'La date de fin doit être le dernier jour du mois.');
+    }
+
+    public function test_create_rejects_an_end_date_before_the_start_date(): void
+    {
+        $this->actingAsAdmin();
+        $client = User::factory()->client()->create();
+        $centrale = Centrale::factory()->create();
+
+        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, [
+            'date_debut' => '2026-03-15',
+            'date_fin' => '2026-02-28',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.date_fin.0', 'La date de fin ne peut pas être antérieure à la date de début.');
     }
 
     public function test_creating_contract_activates_client_waiting_for_contract(): void
@@ -127,6 +199,43 @@ class ContratTest extends TestCase
 
         $this->patchJson("/api/v1/contrats/{$contrat->id}", [])->assertStatus(422);
         $this->patchJson('/api/v1/contrats/99999', ['date_fin' => null])->assertStatus(404);
+    }
+
+    #[DataProvider('validMonthEndDates')]
+    public function test_update_accepts_a_month_end_date(string $dateFin): void
+    {
+        $this->actingAsAdmin();
+        $contrat = Contrat::factory()->create(['date_debut' => '2026-01-01', 'date_fin' => null]);
+        $dateDebut = substr($dateFin, 0, 7).'-15';
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", [
+            'date_debut' => $dateDebut,
+            'date_fin' => $dateFin,
+        ])
+            ->assertOk()
+            ->assertJsonPath('date_debut', $dateDebut)
+            ->assertJsonPath('date_fin', $dateFin);
+
+        $this->assertSame($dateFin, $contrat->refresh()->date_fin->toDateString());
+    }
+
+    public function test_update_rejects_a_mid_month_end_date_and_end_before_start(): void
+    {
+        $this->actingAsAdmin();
+        $contrat = Contrat::factory()->create(['date_debut' => '2026-03-15', 'date_fin' => null]);
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => '2026-03-30'])
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.date_fin.0', 'La date de fin doit être le dernier jour du mois.');
+
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", [
+            'date_debut' => '2026-03-15',
+            'date_fin' => '2026-02-28',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('erreurs.date_fin.0', 'La date de fin ne peut pas être antérieure à la date de début.');
+
+        $this->assertNull($contrat->refresh()->date_fin);
     }
 
     public function test_my_contracts_returns_only_own_contracts(): void

@@ -13,7 +13,7 @@
         <tr><td><strong>Client</strong></td><td>{{ $contrat->client->nom }}</td></tr>
         <tr><td><strong>Contrat</strong></td><td>{{ $contrat->reference }}</td></tr>
         <tr><td><strong>Centrale associée</strong></td><td>{{ $contrat->centrale->nom }}</td></tr>
-        <tr><td><strong>Période</strong></td><td>du {{ \Carbon\Carbon::parse($du)->format('d/m/Y') }} au {{ \Carbon\Carbon::parse($au)->format('d/m/Y') }}</td></tr>
+        <tr><td><strong>Mois sélectionnés</strong></td><td>de {{ \Carbon\Carbon::parse($du)->locale('fr')->translatedFormat('F Y') }} à {{ \Carbon\Carbon::parse($au)->locale('fr')->translatedFormat('F Y') }}</td></tr>
     </table>
 
     <div class="total">
@@ -27,12 +27,15 @@
 
     <table class="donnees">
         <thead>
-            <tr><th>Mois</th><th class="droite">Consommation</th></tr>
+            <tr><th>Mois et période couverte</th><th class="droite">Consommation mesurée</th></tr>
         </thead>
         <tbody>
             @forelse ($mois as $ligne)
                 <tr>
-                    <td>{{ \Carbon\Carbon::parse($ligne['periode'])->locale('fr')->translatedFormat('F Y') }}</td>
+                    <td>
+                        {{ \Carbon\Carbon::parse($ligne['periode'])->locale('fr')->translatedFormat('F Y') }}
+                        <div class="couverture">Période couverte : du {{ \Carbon\Carbon::parse($ligne['debut_couvert'])->format('d/m/Y') }} au {{ \Carbon\Carbon::parse($ligne['fin_couvert'])->format('d/m/Y') }}</div>
+                    </td>
                     <td class="droite">{{ number_format($ligne['energie_kwh'], 2, ',', ' ') }} kWh</td>
                 </tr>
             @empty
