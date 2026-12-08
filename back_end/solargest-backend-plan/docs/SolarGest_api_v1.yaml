@@ -1,0 +1,1525 @@
+openapi: 3.1.0
+info:
+  title: SolarGest API
+  version: 1.1.0
+  description: |
+    Contrat API du périmètre scolaire réduit de SolarGest. Les comptes clients sont créés par un administrateur,
+    les consommations sont saisies manuellement (une valeur par contrat et par mois) et les rapports sont générés
+    en PDF à la demande.
+
+    ## Conventions
+    - Ressources en français, clés JSON en snake_case, valeurs d'énumération en MAJUSCULES.
+    - Dates ISO 8601. Les dates `du` et `au` (format `AAAA-MM-JJ`) sont lues dans le fuseau horaire de
+      l'installation, `Africa/Casablanca`. Les horodatages sont envoyés et renvoyés en UTC.
+    - Authentification des utilisateurs : jeton Bearer (Laravel Sanctum). Simulateur : en-tête `X-API-Key`.
+    - Les listes ne sont pas paginées (volume réduit du projet scolaire).
+    - Toute erreur est de la forme `{ message, code }`. Les erreurs de validation ajoutent `erreurs` (champ -> messages).
+    - **Changement de mot de passe obligatoire** : tant que `doit_changer_mot_de_passe` vaut vrai, le serveur refuse
+      toute route authentifiée avec `403 MOT_DE_PASSE_A_CHANGER`, sauf `GET /moi`, `PUT /moi/mot-de-passe` et
+      `POST /auth/deconnexion`. Ce blocage est appliqué côté serveur, pas seulement dans React.
+    - Un client qui demande la ressource d'un autre client reçoit `404`, comme si elle n'existait pas.
+servers:
+- url: /api/v1
+  description: API SolarGest (même origine que l'application)
+tags:
+- name: Authentification
+- name: Clients
+- name: Centrales
+- name: Équipements
+- name: Contrats
+- name: Production
+- name: Alertes
+- name: Consommation
+- name: Tableau de bord
+- name: Rapports
+security:
+- bearerAuth: []
+paths:
+  /auth/connexion:
+    post:
+      tags:
+      - Authentification
+      summary: Se connecter
+      description: |
+        Après 5 échecs pour un même e-mail, la connexion est bloquée 15 minutes (429).
+        Un e-mail inconnu et un mauvais mot de passe donnent la même réponse. Un compte désactivé n'est signalé
+        (403) qu'une fois le mot de passe correct.
+      security: []
+      x-roles:
+      - public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - mot_de_passe
+              properties:
+                email:
+                  type: string
+                  format: email
+                mot_de_passe:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          description: E-mail ou mot de passe incorrect (code IDENTIFIANTS_INVALIDES)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '403':
+          description: Mot de passe correct mais compte désactivé (code COMPTE_DESACTIVE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '429':
+          $ref: '#/components/responses/TropDeTentatives'
+  /auth/deconnexion:
+    post:
+      tags:
+      - Authentification
+      summary: Révoquer le jeton courant
+      x-roles:
+      - ADMINISTRATEUR
+      - CLIENT
+      responses:
+        '204':
+          description: Déconnexion effectuée
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+  /moi:
+    get:
+      tags:
+      - Authentification
+      summary: Consulter le compte connecté
+      description: Le champ `doit_changer_mot_de_passe` indique à l'interface si elle doit imposer le changement de mot de passe.
+      x-roles:
+      - ADMINISTRATEUR
+      - CLIENT
+      responses:
+        '200':
+          description: Utilisateur connecté
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Utilisateur'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+  /moi/mot-de-passe:
+    put:
+      tags:
+      - Authentification
+      summary: Changer son mot de passe
+      description: Le mot de passe actuel est exigé. Cette opération satisfait aussi l'obligation de changement du
+        mot de passe temporaire. Un mot de passe actuel incorrect donne une erreur de validation sur `mot_de_passe_actuel`.
+      x-roles:
+      - ADMINISTRATEUR
+      - CLIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - mot_de_passe_actuel
+              - nouveau_mot_de_passe
+              - confirmation
+              properties:
+                mot_de_passe_actuel:
+                  type: string
+                nouveau_mot_de_passe:
+                  type: string
+                  minLength: 10
+                confirmation:
+                  type: string
+                  minLength: 10
+      responses:
+        '204':
+          description: Mot de passe modifié
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /clients:
+    get:
+      tags:
+      - Clients
+      summary: Lister les clients (administrateur)
+      x-roles:
+      - ADMINISTRATEUR
+      responses:
+        '200':
+          description: Liste des clients, avec toutes les informations nécessaires aux écrans liste et détail
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags:
+      - Clients
+      summary: Créer un client (administrateur)
+      description: Le mot de passe temporaire est défini par l'administrateur et n'est jamais renvoyé par l'API. Le client
+        est créé ACTIF avec `doit_changer_mot_de_passe` à vrai.
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreationClient'
+      responses:
+        '201':
+          description: Client créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '409':
+          $ref: '#/components/responses/Conflit'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /clients/{clientId}:
+    parameters:
+    - $ref: '#/components/parameters/ClientId'
+    patch:
+      tags:
+      - Clients
+      summary: Modifier les coordonnées d'un client
+      description: Permet de modifier les coordonnées et le statut du client. La désactivation conserve l'historique
+        et révoque les jetons d'accès.
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                nom:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                telephone:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 30
+                adresse:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 255
+                statut:
+                  $ref: '#/components/schemas/StatutCompte'
+      responses:
+        '200':
+          description: Client modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /clients/{clientId}/reinitialisation-mot-de-passe:
+    post:
+      tags:
+      - Clients
+      summary: Définir un nouveau mot de passe temporaire pour un client
+      description: Le client doit le changer à sa prochaine connexion. Ses jetons d'accès actuels sont révoqués.
+        Le mot de passe n'est jamais renvoyé par l'API.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - $ref: '#/components/parameters/ClientId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - mot_de_passe_temporaire
+              properties:
+                mot_de_passe_temporaire:
+                  type: string
+                  minLength: 10
+      responses:
+        '204':
+          description: Mot de passe temporaire défini ; changement obligatoire à la prochaine connexion
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /centrales:
+    get:
+      tags:
+      - Centrales
+      summary: Lister les centrales
+      x-roles:
+      - ADMINISTRATEUR
+      responses:
+        '200':
+          description: Liste des centrales
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Centrale'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags:
+      - Centrales
+      summary: Créer une centrale
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EcritureCentrale'
+      responses:
+        '201':
+          description: Centrale créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Centrale'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /centrales/{centraleId}:
+    parameters:
+    - $ref: '#/components/parameters/CentraleId'
+    patch:
+      tags:
+      - Centrales
+      summary: Modifier une centrale
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                nom:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                localisation:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                puissance_installee_kw:
+                  type: number
+                  exclusiveMinimum: 0
+                seuil_production_faible_kwh:
+                  type: number
+                  minimum: 0
+      responses:
+        '200':
+          description: Centrale modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Centrale'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /equipements:
+    get:
+      tags:
+      - Équipements
+      summary: Lister les équipements
+      x-roles:
+      - ADMINISTRATEUR
+      responses:
+        '200':
+          description: Liste des équipements, avec le nom de leur centrale
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Equipement'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags:
+      - Équipements
+      summary: Créer un onduleur
+      description: La première version ne gère que les onduleurs comme équipements mesurés. Le numéro de série est unique.
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EcritureOnduleur'
+      responses:
+        '201':
+          description: Onduleur créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipement'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /equipements/{equipementId}:
+    parameters:
+    - $ref: '#/components/parameters/EquipementId'
+    patch:
+      tags:
+      - Équipements
+      summary: Modifier un équipement
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                nom:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                numero_serie:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      responses:
+        '200':
+          description: Équipement modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipement'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /contrats:
+    get:
+      tags:
+      - Contrats
+      summary: Lister les contrats (administrateur)
+      x-roles:
+      - ADMINISTRATEUR
+      responses:
+        '200':
+          description: Liste des contrats, avec le nom du client et de la centrale
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contrat'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags:
+      - Contrats
+      summary: Créer un contrat
+      description: La référence est unique. Si `date_fin` est renseignée, elle ne précède pas `date_debut`.
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EcritureContrat'
+      responses:
+        '201':
+          description: Contrat créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contrat'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /contrats/{contratId}:
+    parameters:
+    - $ref: '#/components/parameters/ContratId'
+    patch:
+      tags:
+      - Contrats
+      summary: Modifier les dates d'un contrat
+      description: Les nouvelles dates doivent rester cohérentes avec les consommations déjà saisies
+        (un mois déjà saisi ne peut pas se retrouver hors du contrat).
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                date_debut:
+                  type: string
+                  format: date
+                date_fin:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
+      responses:
+        '200':
+          description: Contrat modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contrat'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /moi/contrats:
+    get:
+      tags:
+      - Contrats
+      summary: Consulter ses propres contrats
+      x-roles:
+      - CLIENT
+      responses:
+        '200':
+          description: Contrats du client connecté (liste vide s'il n'en a pas)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contrat'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+  /simulateur/releves:
+    post:
+      tags:
+      - Production
+      summary: Recevoir un relevé du simulateur
+      description: |
+        Un seul relevé est envoyé par requête. Le serveur valide le numéro de série, enregistre le relevé
+        puis évalue les règles d'alerte sur l'horodatage du relevé (converti en `Africa/Casablanca`).
+        Un onduleur n'a qu'un relevé par horodatage : un doublon est refusé (409) et n'écrase rien.
+      security:
+      - apiKeyAuth: []
+      x-roles:
+      - SIMULATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NouveauReleve'
+      responses:
+        '201':
+          description: Relevé enregistré
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - releve
+                - alerte_creee
+                properties:
+                  message:
+                    type: string
+                  releve:
+                    $ref: '#/components/schemas/Releve'
+                  alerte_creee:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/CleApiInvalide'
+        '404':
+          description: Numéro de série inconnu (code ONDULEUR_INCONNU)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '409':
+          description: Relevé déjà reçu pour cet onduleur et cet horodatage (code RELEVE_EXISTANT)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /centrales/{centraleId}/releves:
+    get:
+      tags:
+      - Production
+      summary: Consulter les relevés d'une centrale
+      description: Plage maximale de 31 jours (sinon 422). Relevés triés du plus récent au plus ancien.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - $ref: '#/components/parameters/CentraleId'
+      - $ref: '#/components/parameters/Du'
+      - $ref: '#/components/parameters/Au'
+      responses:
+        '200':
+          description: Relevés des onduleurs de la centrale
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Releve'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /alertes:
+    get:
+      tags:
+      - Alertes
+      summary: Lister les alertes
+      description: Les alertes sont créées automatiquement à la réception des relevés, jamais par l'API utilisateur.
+        Triées de la plus récente à la plus ancienne.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - in: query
+        name: statut
+        schema:
+          $ref: '#/components/schemas/StatutAlerte'
+      responses:
+        '200':
+          description: Liste des alertes, avec l'équipement et la centrale concernés
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Alerte'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+  /alertes/{alerteId}/traitement:
+    post:
+      tags:
+      - Alertes
+      summary: Marquer une alerte comme traitée
+      description: Enregistre l'administrateur connecté et la date de traitement.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - name: alerteId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Alerte traitée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alerte'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: L'alerte est déjà traitée (code ALERTE_DEJA_TRAITEE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+  /consommations:
+    post:
+      tags:
+      - Consommation
+      summary: Enregistrer la consommation d'un mois (administrateur)
+      description: |
+        Une seule valeur par contrat et par mois. `periode` est le premier jour du mois (ex. `2026-03-01`).
+        Le mois doit chevaucher la période du contrat. Si une valeur existe déjà pour ce contrat et ce mois,
+        elle est remplacée (200) ; sinon elle est créée (201). L'interface demande confirmation avant de remplacer.
+      x-roles:
+      - ADMINISTRATEUR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NouvelleConsommation'
+      responses:
+        '200':
+          description: Valeur existante remplacée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consommation'
+        '201':
+          description: Consommation enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consommation'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /contrats/{contratId}/consommations:
+    get:
+      tags:
+      - Consommation
+      summary: Consulter les consommations d'un contrat
+      description: |
+        L'administrateur peut consulter tout contrat ; un client ne peut consulter que ses propres contrats
+        (sinon 404). Renvoie les mois qui chevauchent la plage `du` / `au` (tous les mois si elle est omise),
+        du plus ancien au plus récent.
+      x-roles:
+      - ADMINISTRATEUR
+      - CLIENT
+      parameters:
+      - $ref: '#/components/parameters/ContratId'
+      - $ref: '#/components/parameters/DuFacultatif'
+      - $ref: '#/components/parameters/AuFacultatif'
+      responses:
+        '200':
+          description: Consommations du contrat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Consommation'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /tableau-de-bord:
+    get:
+      tags:
+      - Tableau de bord
+      summary: Consulter les indicateurs globaux
+      description: |
+        Production par centrale : somme des relevés de ses onduleurs sur la période. Consommation par centrale :
+        somme des consommations de ses contrats pour les mois qui chevauchent la période. Une valeur `null` signifie
+        « aucune donnée sur la période » et ne doit pas être confondue avec 0. `alertes_non_traitees` compte
+        toutes les alertes non traitées, quelle que soit la période. Sans `du` et `au`, la période est le mois en cours.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - $ref: '#/components/parameters/DuFacultatif'
+      - $ref: '#/components/parameters/AuFacultatif'
+      responses:
+        '200':
+          description: Indicateurs de production et de consommation par centrale
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableauDeBord'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /rapports/production.pdf:
+    get:
+      tags:
+      - Rapports
+      summary: Télécharger un rapport PDF de production
+      description: Les jours sans aucun relevé sont indiqués « aucune donnée » et non comme une production nulle.
+      x-roles:
+      - ADMINISTRATEUR
+      parameters:
+      - in: query
+        name: centrale_id
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - $ref: '#/components/parameters/Du'
+      - $ref: '#/components/parameters/Au'
+      responses:
+        '200':
+          description: Rapport PDF généré à la demande
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="solargest-production.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /rapports/consommation.pdf:
+    get:
+      tags:
+      - Rapports
+      summary: Télécharger un rapport PDF de consommation
+      description: L'administrateur peut choisir tout contrat ; le client ne peut choisir qu'un de ses propres contrats
+        (sinon 404). Même règle de mois que `/contrats/{contratId}/consommations`.
+      x-roles:
+      - ADMINISTRATEUR
+      - CLIENT
+      parameters:
+      - in: query
+        name: contrat_id
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - $ref: '#/components/parameters/Du'
+      - $ref: '#/components/parameters/Au'
+      responses:
+        '200':
+          description: Rapport PDF généré à la demande
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="solargest-consommation.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '422':
+          $ref: '#/components/responses/Validation'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  parameters:
+    ClientId:
+      name: clientId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    CentraleId:
+      name: centraleId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    EquipementId:
+      name: equipementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ContratId:
+      name: contratId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Du:
+      name: du
+      in: query
+      required: true
+      description: Date de début incluse (fuseau Africa/Casablanca).
+      schema:
+        type: string
+        format: date
+    Au:
+      name: au
+      in: query
+      required: true
+      description: Date de fin incluse ; ne précède pas `du`.
+      schema:
+        type: string
+        format: date
+    DuFacultatif:
+      name: du
+      in: query
+      description: Date de début incluse (fuseau Africa/Casablanca).
+      schema:
+        type: string
+        format: date
+    AuFacultatif:
+      name: au
+      in: query
+      description: Date de fin incluse ; ne précède pas `du`.
+      schema:
+        type: string
+        format: date
+  responses:
+    NonAuthentifie:
+      description: Jeton absent, invalide ou expiré (code NON_AUTHENTIFIE)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    Interdit:
+      description: Rôle non autorisé (code ROLE_INTERDIT) ou mot de passe temporaire à changer
+        (code MOT_DE_PASSE_A_CHANGER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    Introuvable:
+      description: Ressource introuvable, ou appartenant à un autre client (code RESSOURCE_INTROUVABLE)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    Validation:
+      description: Données invalides (code VALIDATION)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErreurValidation'
+    Conflit:
+      description: Conflit avec une donnée existante (code EMAIL_DEJA_UTILISE)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    TropDeTentatives:
+      description: Trop de tentatives de connexion (code TROP_DE_TENTATIVES). L'en-tête `Retry-After` donne le délai
+        en secondes.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    CleApiInvalide:
+      description: Clé API absente ou invalide (code CLE_API_INVALIDE)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+  schemas:
+    Erreur:
+      type: object
+      required:
+      - message
+      - code
+      properties:
+        message:
+          type: string
+          description: Message en français, affichable à l'utilisateur.
+        code:
+          type: string
+          description: Code stable lisible par la machine.
+          enum:
+          - NON_AUTHENTIFIE
+          - IDENTIFIANTS_INVALIDES
+          - COMPTE_DESACTIVE
+          - MOT_DE_PASSE_A_CHANGER
+          - ROLE_INTERDIT
+          - RESSOURCE_INTROUVABLE
+          - EMAIL_DEJA_UTILISE
+          - TROP_DE_TENTATIVES
+          - CLE_API_INVALIDE
+          - ONDULEUR_INCONNU
+          - RELEVE_EXISTANT
+          - ALERTE_DEJA_TRAITEE
+    ErreurValidation:
+      type: object
+      required:
+      - message
+      - code
+      - erreurs
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          const: VALIDATION
+        erreurs:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Utilisateur:
+      type: object
+      required:
+      - id
+      - nom
+      - email
+      - role
+      - statut
+      - doit_changer_mot_de_passe
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - ADMINISTRATEUR
+          - CLIENT
+        statut:
+          $ref: '#/components/schemas/StatutCompte'
+        doit_changer_mot_de_passe:
+          type: boolean
+    Client:
+      allOf:
+      - $ref: '#/components/schemas/Utilisateur'
+      - type: object
+        required:
+        - telephone
+        - adresse
+        properties:
+          telephone:
+            type:
+            - string
+            - 'null'
+          adresse:
+            type:
+            - string
+            - 'null'
+    CreationClient:
+      type: object
+      required:
+      - nom
+      - email
+      - mot_de_passe_temporaire
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        telephone:
+          type:
+          - string
+          - 'null'
+          maxLength: 30
+        adresse:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        mot_de_passe_temporaire:
+          type: string
+          minLength: 10
+    Session:
+      type: object
+      required:
+      - utilisateur
+      - jeton
+      properties:
+        utilisateur:
+          $ref: '#/components/schemas/Utilisateur'
+        jeton:
+          type: string
+    StatutCompte:
+      type: string
+      enum:
+      - ACTIF
+      - DESACTIVE
+    Centrale:
+      type: object
+      required:
+      - id
+      - nom
+      - localisation
+      - puissance_installee_kw
+      - seuil_production_faible_kwh
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        localisation:
+          type: string
+        puissance_installee_kw:
+          type: number
+          exclusiveMinimum: 0
+        seuil_production_faible_kwh:
+          type: number
+          minimum: 0
+    CentraleResume:
+      type: object
+      required:
+      - id
+      - nom
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+    EcritureCentrale:
+      type: object
+      required:
+      - nom
+      - localisation
+      - puissance_installee_kw
+      - seuil_production_faible_kwh
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 150
+        localisation:
+          type: string
+          minLength: 1
+          maxLength: 255
+        puissance_installee_kw:
+          type: number
+          exclusiveMinimum: 0
+        seuil_production_faible_kwh:
+          type: number
+          minimum: 0
+    Equipement:
+      type: object
+      required:
+      - id
+      - nom
+      - numero_serie
+      - type
+      - centrale
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        numero_serie:
+          type: string
+        type:
+          type: string
+          const: ONDULEUR
+        centrale:
+          $ref: '#/components/schemas/CentraleResume'
+    EquipementResume:
+      type: object
+      required:
+      - id
+      - nom
+      - numero_serie
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        numero_serie:
+          type: string
+    EcritureOnduleur:
+      type: object
+      required:
+      - nom
+      - numero_serie
+      - centrale_id
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 150
+        numero_serie:
+          type: string
+          minLength: 1
+          maxLength: 100
+        centrale_id:
+          type: integer
+          minimum: 1
+    Contrat:
+      type: object
+      required:
+      - id
+      - reference
+      - client
+      - centrale
+      - date_debut
+      - date_fin
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        client:
+          type: object
+          required:
+          - id
+          - nom
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+        centrale:
+          $ref: '#/components/schemas/CentraleResume'
+        date_debut:
+          type: string
+          format: date
+        date_fin:
+          type:
+          - string
+          - 'null'
+          format: date
+    EcritureContrat:
+      type: object
+      required:
+      - reference
+      - client_id
+      - centrale_id
+      - date_debut
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        client_id:
+          type: integer
+          minimum: 1
+        centrale_id:
+          type: integer
+          minimum: 1
+        date_debut:
+          type: string
+          format: date
+        date_fin:
+          type:
+          - string
+          - 'null'
+          format: date
+    Releve:
+      type: object
+      required:
+      - id
+      - equipement
+      - horodatage
+      - energie_kwh
+      properties:
+        id:
+          type: integer
+        equipement:
+          $ref: '#/components/schemas/EquipementResume'
+        horodatage:
+          type: string
+          format: date-time
+        energie_kwh:
+          type: number
+          minimum: 0
+    NouveauReleve:
+      type: object
+      required:
+      - numero_serie
+      - horodatage
+      - energie_kwh
+      properties:
+        numero_serie:
+          type: string
+          minLength: 1
+        horodatage:
+          type: string
+          format: date-time
+        energie_kwh:
+          type: number
+          minimum: 0
+    TypeAlerte:
+      type: string
+      enum:
+      - PANNE
+      - PRODUCTION_FAIBLE
+    StatutAlerte:
+      type: string
+      enum:
+      - NON_TRAITEE
+      - TRAITEE
+    Alerte:
+      type: object
+      required:
+      - id
+      - equipement
+      - centrale
+      - type
+      - statut
+      - date_creation
+      - date_traitement
+      properties:
+        id:
+          type: integer
+        equipement:
+          $ref: '#/components/schemas/EquipementResume'
+        centrale:
+          $ref: '#/components/schemas/CentraleResume'
+        type:
+          $ref: '#/components/schemas/TypeAlerte'
+        statut:
+          $ref: '#/components/schemas/StatutAlerte'
+        date_creation:
+          type: string
+          format: date-time
+        date_traitement:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Consommation:
+      type: object
+      required:
+      - id
+      - contrat_id
+      - periode
+      - energie_kwh
+      properties:
+        id:
+          type: integer
+        contrat_id:
+          type: integer
+        periode:
+          type: string
+          format: date
+          description: Premier jour du mois concerné.
+        energie_kwh:
+          type: number
+          minimum: 0
+    NouvelleConsommation:
+      type: object
+      required:
+      - contrat_id
+      - periode
+      - energie_kwh
+      properties:
+        contrat_id:
+          type: integer
+          minimum: 1
+        periode:
+          type: string
+          format: date
+          description: Premier jour du mois concerné (le jour doit être 01).
+        energie_kwh:
+          type: number
+          minimum: 0
+    TableauDeBord:
+      type: object
+      required:
+      - periode
+      - production_totale_kwh
+      - consommation_totale_kwh
+      - alertes_non_traitees
+      - production_par_centrale
+      - consommation_par_centrale
+      properties:
+        periode:
+          type: object
+          required:
+          - du
+          - au
+          properties:
+            du:
+              type: string
+              format: date
+            au:
+              type: string
+              format: date
+        production_totale_kwh:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Null s'il n'existe aucun relevé sur la période.
+        consommation_totale_kwh:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Null s'il n'existe aucune consommation sur la période.
+        alertes_non_traitees:
+          type: integer
+          minimum: 0
+        production_par_centrale:
+          type: array
+          items:
+            type: object
+            required:
+            - centrale_id
+            - centrale_nom
+            - production_kwh
+            properties:
+              centrale_id:
+                type: integer
+              centrale_nom:
+                type: string
+              production_kwh:
+                type:
+                - number
+                - 'null'
+                minimum: 0
+        consommation_par_centrale:
+          type: array
+          items:
+            type: object
+            required:
+            - centrale_id
+            - centrale_nom
+            - consommation_kwh
+            properties:
+              centrale_id:
+                type: integer
+              centrale_nom:
+                type: string
+              consommation_kwh:
+                type:
+                - number
+                - 'null'
+                minimum: 0
