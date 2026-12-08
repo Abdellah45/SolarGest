@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ContratController;
 use App\Http\Controllers\Api\V1\EquipementController;
 use App\Http\Controllers\Api\V1\ReleveController;
 use App\Http\Controllers\Api\V1\SimulateurController;
+use App\Http\Controllers\Api\V1\TableauDeBordController;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -42,7 +43,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('alertes', [AlerteController::class, 'index']);
             Route::post('alertes/{alerte}/traitement', [AlerteController::class, 'traiter']);
             Route::post('consommations', [ConsommationController::class, 'store']);
-            // [P12+] more administrator routes are added here
+            Route::get('tableau-de-bord', [TableauDeBordController::class, 'show']);
+            // [P13+] more administrator routes are added here
         });
 
         // Client only
