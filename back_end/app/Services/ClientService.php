@@ -6,7 +6,9 @@ use App\Enums\Role;
 use App\Enums\StatutCompte;
 use App\Exceptions\ApiException;
 use App\Models\User;
+use App\Support\ReferenceGenerator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ClientService
@@ -26,16 +28,24 @@ class ClientService
             throw new ApiException(409, 'EMAIL_DEJA_UTILISE', 'Cette adresse e-mail est déjà utilisée.');
         }
 
-        return User::create([
-            'nom' => $data['nom'],
-            'email' => $email,
-            'telephone' => $data['telephone'] ?? null,
-            'adresse' => $data['adresse'] ?? null,
-            'password' => $data['mot_de_passe_temporaire'], // hashed by the model cast
-            'role' => Role::CLIENT,
-            'statut' => StatutCompte::EN_ATTENTE_CONTRAT,
-            'doit_changer_mot_de_passe' => true,
-        ]);
+        return DB::transaction(function () use ($data, $email): User {
+            $client = User::create([
+                'nom' => $data['nom'],
+                'email' => $email,
+                'telephone' => $data['telephone'] ?? null,
+                'adresse' => $data['adresse'] ?? null,
+                'password' => $data['mot_de_passe_temporaire'], // hashed by the model cast
+                'role' => Role::CLIENT,
+                'statut' => StatutCompte::EN_ATTENTE_CONTRAT,
+                'doit_changer_mot_de_passe' => true,
+                'reference' => null,
+            ]);
+
+            $client->reference = ReferenceGenerator::client($client->id);
+            $client->save();
+
+            return $client->refresh();
+        });
     }
 
     /** RG13: disabling a client revokes all his tokens but keeps his data. */

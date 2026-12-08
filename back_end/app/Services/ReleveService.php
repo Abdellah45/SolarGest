@@ -21,21 +21,25 @@ class ReleveService
      */
     public function enregistrer(array $data): array
     {
-        $equipement = Equipement::with('centrale')->where('numero_serie', $data['numero_serie'])->first();
-
-        if (! $equipement) {
-            throw new ApiException(404, 'ONDULEUR_INCONNU', 'Aucun onduleur ne porte ce numéro de série.');
-        }
-
-        $horodatage = CarbonImmutable::parse($data['horodatage'], 'UTC')->utc()->startOfSecond();
-
-        $existe = Releve::where('equipement_id', $equipement->id)->where('horodatage', $horodatage)->exists();
-        if ($existe) {
-            throw $this->doublon();
-        }
-
         try {
-            return DB::transaction(function () use ($equipement, $horodatage, $data) {
+            return DB::transaction(function () use ($data) {
+                $equipement = Equipement::with('centrale')
+                    ->where('numero_serie', $data['numero_serie'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $equipement) {
+                    throw new ApiException(404, 'ONDULEUR_INCONNU', 'Aucun onduleur ne porte ce numéro de série.');
+                }
+
+                $horodatage = CarbonImmutable::parse($data['horodatage'], 'UTC')->utc()->startOfSecond();
+                $existe = Releve::where('equipement_id', $equipement->id)
+                    ->where('horodatage', $horodatage)
+                    ->exists();
+                if ($existe) {
+                    throw $this->doublon();
+                }
+
                 $releve = Releve::create([
                     'equipement_id' => $equipement->id,
                     'horodatage' => $horodatage,
@@ -61,6 +65,23 @@ class ReleveService
     {
         return Releve::with('equipement:id,nom,numero_serie')
             ->whereIn('equipement_id', $centrale->equipements()->select('id'))
+            ->where('horodatage', '>=', Periode::debutUtc($du))
+            ->where('horodatage', '<', Periode::finExclueUtc($au))
+            ->orderByDesc('horodatage')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Readings for one inverter for the days du..au (inclusive, Africa/Casablanca),
+     * newest first.
+     *
+     * @return Collection<int, Releve>
+     */
+    public function listerParEquipement(Equipement $equipement, string $du, string $au): Collection
+    {
+        return Releve::with('equipement:id,nom,numero_serie')
+            ->where('equipement_id', $equipement->id)
             ->where('horodatage', '>=', Periode::debutUtc($du))
             ->where('horodatage', '<', Periode::finExclueUtc($au))
             ->orderByDesc('horodatage')

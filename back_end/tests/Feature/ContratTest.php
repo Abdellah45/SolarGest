@@ -16,7 +16,6 @@ class ContratTest extends TestCase
     private function payload(User $client, Centrale $centrale, array $override = []): array
     {
         return array_merge([
-            'reference' => 'C-2026-001',
             'client_id' => $client->id,
             'centrale_id' => $centrale->id,
             'date_debut' => '2026-01-01',
@@ -51,11 +50,16 @@ class ContratTest extends TestCase
         $client = User::factory()->client()->create();
         $centrale = Centrale::factory()->create();
 
-        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
+        $this->travelTo('2026-06-10 12:00:00');
+
+        $response = $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['reference' => 'MANUEL-001']))
             ->assertStatus(201)
-            ->assertJsonPath('reference', 'C-2026-001')
             ->assertJsonPath('date_fin', null)
             ->assertJsonPath('client.id', $client->id);
+
+        $reference = $response->json('reference');
+        $this->assertMatchesRegularExpression('/^CONT-2026-\d{4,}$/', $reference);
+        $this->assertDatabaseHas('contrats', ['reference' => $reference]);
     }
 
     public function test_creating_contract_activates_client_waiting_for_contract(): void
@@ -64,12 +68,14 @@ class ContratTest extends TestCase
         $client = User::factory()->client()->enAttenteContrat()->create();
         $centrale = Centrale::factory()->create();
 
-        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
+        $this->travelTo('2026-06-10 12:00:00');
+
+        $response = $this->postJson('/api/v1/contrats', $this->payload($client, $centrale))
             ->assertCreated()
             ->assertJsonPath('client.id', $client->id);
 
         $this->assertSame(StatutCompte::ACTIF, $client->refresh()->statut);
-        $this->assertModelExists(Contrat::where('reference', 'C-2026-001')->firstOrFail());
+        $this->assertModelExists(Contrat::where('reference', $response->json('reference'))->firstOrFail());
     }
 
     public function test_creating_contract_does_not_reactivate_manually_disabled_client(): void
@@ -90,10 +96,6 @@ class ContratTest extends TestCase
         $client = User::factory()->client()->create();
         $admin = User::factory()->admin()->create();
         $centrale = Centrale::factory()->create();
-        Contrat::factory()->create(['reference' => 'C-DUP']);
-
-        $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['reference' => 'C-DUP']))
-            ->assertStatus(422)->assertJsonStructure(['erreurs' => ['reference']]);
         $this->postJson('/api/v1/contrats', $this->payload($admin, $centrale))
             ->assertStatus(422)->assertJsonStructure(['erreurs' => ['client_id']]);
         $this->postJson('/api/v1/contrats', $this->payload($client, $centrale, ['date_fin' => '2025-12-31']))
@@ -107,8 +109,15 @@ class ContratTest extends TestCase
         $this->actingAsAdmin();
         $contrat = Contrat::factory()->create(['date_debut' => '2026-01-01', 'date_fin' => null]);
 
-        $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => '2026-12-31'])
-            ->assertOk()->assertJsonPath('date_fin', '2026-12-31')->assertJsonPath('date_debut', '2026-01-01');
+        $reference = $contrat->reference;
+        $this->patchJson("/api/v1/contrats/{$contrat->id}", [
+            'date_fin' => '2026-12-31',
+            'reference' => 'MANUEL-CHANGE',
+        ])
+            ->assertOk()
+            ->assertJsonPath('date_fin', '2026-12-31')
+            ->assertJsonPath('date_debut', '2026-01-01')
+            ->assertJsonPath('reference', $reference);
 
         $this->patchJson("/api/v1/contrats/{$contrat->id}", ['date_fin' => '2025-01-01'])
             ->assertStatus(422)->assertJsonStructure(['erreurs' => ['date_fin']]);

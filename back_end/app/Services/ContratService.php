@@ -6,13 +6,15 @@ use App\Enums\StatutCompte;
 use App\Exceptions\ApiException;
 use App\Models\Contrat;
 use App\Models\User;
+use App\Support\ReferenceGenerator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ContratService
 {
-    private const RELATIONS = ['client:id,nom', 'centrale:id,nom'];
+    private const RELATIONS = ['client:id,nom', 'centrale:id,reference,nom'];
 
     /** @return Collection<int, Contrat> */
     public function lister(): Collection
@@ -34,12 +36,21 @@ class ContratService
         return DB::transaction(function () use ($data): Contrat {
             $client = User::query()->lockForUpdate()->findOrFail($data['client_id']);
             $contrat = Contrat::create([
-                'reference' => $data['reference'],
+                'reference' => 'TMP-'.Str::uuid(),
                 'client_id' => $client->id,
                 'centrale_id' => $data['centrale_id'],
                 'date_debut' => $data['date_debut'],
                 'date_fin' => $data['date_fin'] ?? null,
             ]);
+
+            $suffix = 0;
+            do {
+                $reference = ReferenceGenerator::contrat($contrat->id, suffix: $suffix);
+                $suffix++;
+            } while (Contrat::where('reference', $reference)->where('id', '!=', $contrat->id)->exists());
+
+            $contrat->reference = $reference;
+            $contrat->save();
 
             if ($client->statut === StatutCompte::EN_ATTENTE_CONTRAT) {
                 $client->statut = StatutCompte::ACTIF;

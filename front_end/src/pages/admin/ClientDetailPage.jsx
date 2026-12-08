@@ -307,6 +307,10 @@ export default function ClientDetailPage() {
 
         <div className="sg-detail-grid">
           <div className="sg-detail-item">
+            <span className="sg-detail-label">Référence</span>
+            <span className="sg-detail-value">{client.reference || "—"}</span>
+          </div>
+          <div className="sg-detail-item">
             <span className="sg-detail-label">Adresse e-mail</span>
             <span className="sg-detail-value">{client.email}</span>
           </div>

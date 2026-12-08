@@ -63,7 +63,7 @@ export default function AlertesPage() {
         label: "Équipement",
         sortable: true,
         sortValue: (r) => r.equipement.nom,
-        render: (r) => `${r.equipement.nom} (${r.equipement.numero_serie})`,
+        render: (r) => `${r.equipement.nom} (${r.equipement.reference})`,
       },
       {
         key: "centrale",

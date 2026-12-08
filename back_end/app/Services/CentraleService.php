@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Centrale;
+use App\Support\ReferenceGenerator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class CentraleService
 {
@@ -15,7 +17,13 @@ class CentraleService
 
     public function creer(array $data): Centrale
     {
-        return Centrale::create($data);
+        return DB::transaction(function () use ($data): Centrale {
+            $centrale = Centrale::create([...$data, 'reference' => null]);
+            $centrale->reference = ReferenceGenerator::centrale($centrale->id);
+            $centrale->save();
+
+            return $centrale->refresh();
+        });
     }
 
     public function modifier(Centrale $centrale, array $data): Centrale

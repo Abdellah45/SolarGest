@@ -16,10 +16,7 @@ class UpdateEquipementRequest extends FormRequest
     {
         return [
             'nom' => ['sometimes', 'required', 'string', 'max:150'],
-            'numero_serie' => [
-                'sometimes', 'required', 'string', 'max:100',
-                Rule::unique('equipements', 'numero_serie')->ignore($this->route('equipement')),
-            ],
+            'centrale_id' => ['sometimes', 'required', 'integer', 'min:1', Rule::exists('centrales', 'id')],
         ];
     }
 }

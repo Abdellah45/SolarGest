@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { MdAdd, MdEdit } from "react-icons/md";
+import { Link, useSearchParams } from "react-router-dom";
+import { MdAdd, MdEdit, MdTimeline } from "react-icons/md";
 import { listCentrales } from "../../api/centrales";
 import { extractFieldErrors } from "../../api/client";
 import { createEquipement, listEquipements, updateEquipement } from "../../api/equipements";
@@ -27,17 +27,11 @@ export default function EquipementsPage() {
   const [centraleFilter, setCentraleFilter] = useState(initialCentrale);
   const [modalMode, setModalMode] = useState(null); // "create" | "edit" | null
   const [editingItem, setEditingItem] = useState(null);
-  const [form, setForm] = useState({ nom: "", numero_serie: "", centrale_id: "" });
+  const [form, setForm] = useState({ nom: "", centrale_id: "" });
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
-
-  const centralesById = useMemo(() => {
-    const map = new Map();
-    data.centrales.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [data.centrales]);
 
   const filteredEquipements = useMemo(() => {
     if (!centraleFilter) return data.equipements;
@@ -49,7 +43,6 @@ export default function EquipementsPage() {
     setEditingItem(null);
     setForm({
       nom: "",
-      numero_serie: "",
       centrale_id: centraleFilter || (data.centrales[0]?.id ? String(data.centrales[0].id) : ""),
     });
     setFieldErrors({});
@@ -61,7 +54,6 @@ export default function EquipementsPage() {
     setEditingItem(item);
     setForm({
       nom: item.nom || "",
-      numero_serie: item.numero_serie || "",
       centrale_id: String(item.centrale.id),
     });
     setFieldErrors({});
@@ -79,14 +71,13 @@ export default function EquipementsPage() {
       if (modalMode === "create") {
         const created = await createEquipement({
           nom: form.nom.trim(),
-          numero_serie: form.numero_serie.trim(),
           centrale_id: Number(form.centrale_id),
         });
-        setSuccessMsg(`Onduleur « ${created.nom} » ajouté.`);
+        setSuccessMsg(`Onduleur « ${created.nom} » ajouté avec la référence ${created.reference}.`);
       } else if (modalMode === "edit" && editingItem) {
         await updateEquipement(editingItem.id, {
           nom: form.nom.trim(),
-          numero_serie: form.numero_serie.trim(),
+          centrale_id: Number(form.centrale_id),
         });
         setSuccessMsg("Équipement modifié avec succès.");
       }
@@ -104,7 +95,7 @@ export default function EquipementsPage() {
   const columns = useMemo(
     () => [
       { key: "nom", label: "Nom", sortable: true },
-      { key: "numero_serie", label: "Numéro de série", sortable: true },
+      { key: "reference", label: "Référence", sortable: true },
       {
         key: "type",
         label: "Type",
@@ -122,13 +113,21 @@ export default function EquipementsPage() {
         key: "actions",
         label: fr.common.actions,
         render: (r) => (
-          <button
-            type="button"
-            className="sg-btn sg-btn-outline sg-btn-sm"
-            onClick={() => openEdit(r)}
-          >
-            <MdEdit size={16} /> {fr.common.modifier}
-          </button>
+          <div className="sg-table-actions">
+            <Link
+              to={`/admin/releves?equipementId=${r.id}`}
+              className="sg-btn sg-btn-outline sg-btn-sm"
+            >
+              <MdTimeline size={16} /> Historique
+            </Link>
+            <button
+              type="button"
+              className="sg-btn sg-btn-outline sg-btn-sm"
+              onClick={() => openEdit(r)}
+            >
+              <MdEdit size={16} /> {fr.common.modifier}
+            </button>
+          </div>
         ),
       },
     ],
@@ -148,7 +147,7 @@ export default function EquipementsPage() {
             columns={columns}
             rows={filteredEquipements}
             searchable
-            searchPlaceholder="Rechercher un onduleur ou numéro de série..."
+            searchPlaceholder="Rechercher un onduleur ou une référence..."
             emptyTitle="Aucun équipement enregistré."
             toolbarExtra={
               <>
@@ -209,70 +208,60 @@ export default function EquipementsPage() {
             {fieldErrors.nom && <span className="sg-field-error">{fieldErrors.nom}</span>}
           </div>
 
-          <div className="sg-field">
-            <label className="sg-label" htmlFor="eq-serial">
-              Numéro de série *
-            </label>
-            <input
-              id="eq-serial"
-              className={`sg-input ${fieldErrors.numero_serie ? "sg-input-error" : ""}`}
-              value={form.numero_serie}
-              onChange={(e) => setForm({ ...form, numero_serie: e.target.value })}
-              maxLength={100}
-              required
-            />
-            {fieldErrors.numero_serie && (
-              <span className="sg-field-error">{fieldErrors.numero_serie}</span>
-            )}
-          </div>
-
           {modalMode === "create" ? (
-            <div className="sg-field">
-              <label className="sg-label" htmlFor="eq-centrale">
-                Centrale solaire *
-              </label>
-              <select
-                id="eq-centrale"
-                className={`sg-select ${fieldErrors.centrale_id ? "sg-input-error" : ""}`}
-                value={form.centrale_id}
-                onChange={(e) => setForm({ ...form, centrale_id: e.target.value })}
-                required
-              >
-                <option value="">Sélectionner une centrale</option>
-                {data.centrales.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.nom} — {c.localisation}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.centrale_id && (
-                <span className="sg-field-error">{fieldErrors.centrale_id}</span>
-              )}
-            </div>
+            <p className="sg-field-hint">
+              Une référence unique au format INV-0001 sera générée automatiquement.
+            </p>
           ) : (
-            <div className="sg-form-row">
-              <div className="sg-field">
-                <label className="sg-label" htmlFor="eq-type-ro">
-                  Type (non modifiable)
-                </label>
-                <input id="eq-type-ro" className="sg-input" value="ONDULEUR" disabled />
-              </div>
-              <div className="sg-field">
-                <label className="sg-label" htmlFor="eq-centrale-ro">
-                  Centrale (non modifiable)
-                </label>
-                <input
-                  id="eq-centrale-ro"
-                  className="sg-input"
-                  value={
-                    centralesById.get(Number(form.centrale_id))?.nom ||
-                    `Centrale #${form.centrale_id}`
-                  }
-                  disabled
-                />
-              </div>
+            <div className="sg-field">
+              <label className="sg-label" htmlFor="eq-reference">
+                Référence (non modifiable)
+              </label>
+              <input
+                id="eq-reference"
+                className="sg-input"
+                value={editingItem?.reference || ""}
+                disabled
+              />
             </div>
           )}
+
+          {modalMode === "edit" && (
+            <div className="sg-field">
+              <label className="sg-label" htmlFor="eq-type-ro">
+                Type (non modifiable)
+              </label>
+              <input id="eq-type-ro" className="sg-input" value="ONDULEUR" disabled />
+            </div>
+          )}
+
+          <div className="sg-field">
+            <label className="sg-label" htmlFor="eq-centrale">
+              Centrale solaire *
+            </label>
+            <select
+              id="eq-centrale"
+              className={`sg-select ${fieldErrors.centrale_id ? "sg-input-error" : ""}`}
+              value={form.centrale_id}
+              onChange={(e) => setForm({ ...form, centrale_id: e.target.value })}
+              required
+            >
+              <option value="">Sélectionner une centrale</option>
+              {data.centrales.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.nom} ({c.reference}) — {c.localisation}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.centrale_id && (
+              <span className="sg-field-error">{fieldErrors.centrale_id}</span>
+            )}
+            {modalMode === "edit" && (
+              <span className="sg-field-hint">
+                Le déplacement est refusé si l&apos;onduleur a déjà des relevés ou des alertes.
+              </span>
+            )}
+          </div>
 
           <div className="sg-form-actions">
             <button

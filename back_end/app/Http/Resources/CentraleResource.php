@@ -11,6 +11,7 @@ class CentraleResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'reference' => $this->reference,
             'nom' => $this->nom,
             'localisation' => $this->localisation,
             'puissance_installee_kw' => (float) $this->puissance_installee_kw,

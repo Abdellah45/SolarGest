@@ -112,7 +112,7 @@ export default function CentraleDetailPage() {
   const equipColumns = useMemo(
     () => [
       { key: "nom", label: "Nom", sortable: true },
-      { key: "numero_serie", label: "Numéro de série", sortable: true },
+      { key: "reference", label: "Référence", sortable: true },
       { key: "type", label: "Type", render: (r) => <StatusBadge value={r.type} /> },
     ],
     []
@@ -206,6 +206,10 @@ export default function CentraleDetailPage() {
         </div>
 
         <div className="sg-detail-grid">
+          <div className="sg-detail-item">
+            <span className="sg-detail-label">Référence</span>
+            <span className="sg-detail-value">{centrale.reference}</span>
+          </div>
           <div className="sg-detail-item">
             <span className="sg-detail-label">Localisation</span>
             <span className="sg-detail-value">{centrale.localisation}</span>

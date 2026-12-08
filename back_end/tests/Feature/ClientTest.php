@@ -47,7 +47,7 @@ class ClientTest extends TestCase
 
         $response = $this->getJson('/api/v1/clients')->assertOk();
         $this->assertCount(2, $response->json('data'));
-        $response->assertJsonStructure(['data' => [['id', 'nom', 'email', 'role', 'statut', 'doit_changer_mot_de_passe', 'telephone', 'adresse']]]);
+        $response->assertJsonStructure(['data' => [['id', 'reference', 'nom', 'email', 'role', 'statut', 'doit_changer_mot_de_passe', 'telephone', 'adresse']]]);
         $this->assertSame('CLIENT', $response->json('data.0.role'));
     }
 
@@ -60,6 +60,10 @@ class ClientTest extends TestCase
             ->assertJson(['nom' => 'Société Atlas', 'email' => 'atlas@test.ma', 'role' => 'CLIENT', 'statut' => 'EN_ATTENTE_CONTRAT', 'doit_changer_mot_de_passe' => true])
             ->assertJsonMissingPath('password')
             ->assertJsonMissingPath('mot_de_passe_temporaire');
+
+        $reference = $response->json('reference');
+        $this->assertMatchesRegularExpression('/^CLI-\d{4,}$/', $reference);
+        $this->assertDatabaseHas('users', ['id' => $response->json('id'), 'reference' => $reference]);
 
         $client = User::findOrFail($response->json('id'));
         $this->assertTrue(Hash::check('Temp-1234567', $client->password));
@@ -110,10 +114,16 @@ class ClientTest extends TestCase
     public function test_update_contact_fields(): void
     {
         $this->actingAsAdmin();
-        $client = User::factory()->client()->create();
+        $client = User::factory()->client()->create(['reference' => 'CLI-0099']);
 
-        $this->patchJson("/api/v1/clients/{$client->id}", ['nom' => 'Nouveau nom', 'telephone' => null])
-            ->assertOk()->assertJson(['nom' => 'Nouveau nom', 'telephone' => null]);
+        $this->patchJson("/api/v1/clients/{$client->id}", [
+            'nom' => 'Nouveau nom',
+            'telephone' => null,
+            'reference' => 'CLI-0000',
+        ])
+            ->assertOk()
+            ->assertJson(['nom' => 'Nouveau nom', 'telephone' => null])
+            ->assertJsonPath('reference', 'CLI-0099');
     }
 
     public function test_update_with_empty_body_is_422(): void

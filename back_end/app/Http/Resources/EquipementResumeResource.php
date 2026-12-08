@@ -9,6 +9,11 @@ class EquipementResumeResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        return ['id' => $this->id, 'nom' => $this->nom, 'numero_serie' => $this->numero_serie];
+        return [
+            'id' => $this->id,
+            'nom' => $this->nom,
+            'reference' => $this->numero_serie,
+            'numero_serie' => $this->numero_serie,
+        ];
     }
 }

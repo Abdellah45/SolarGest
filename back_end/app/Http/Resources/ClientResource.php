@@ -12,6 +12,7 @@ class ClientResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'reference' => $this->reference,
             'nom' => $this->nom,
             'email' => $this->email,
             'role' => $this->role->value,

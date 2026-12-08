@@ -20,7 +20,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'nom', 'email', 'password', 'role', 'statut',
-        'doit_changer_mot_de_passe', 'telephone', 'adresse',
+        'doit_changer_mot_de_passe', 'telephone', 'adresse', 'reference',
     ];
 
     protected $hidden = ['password'];

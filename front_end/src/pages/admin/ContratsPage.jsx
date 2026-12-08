@@ -28,7 +28,6 @@ export default function ContratsPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
-    reference: "",
     client_id: "",
     centrale_id: "",
     date_debut: "",
@@ -41,7 +40,6 @@ export default function ContratsPage() {
 
   function openCreate() {
     setForm({
-      reference: "",
       client_id: "",
       centrale_id: "",
       date_debut: "",
@@ -72,7 +70,6 @@ export default function ContratsPage() {
         selectedClient?.statut === "DESACTIVE" &&
         !data.contrats.some((contract) => contract.client.id === selectedClient.id);
       const created = await createContrat({
-        reference: form.reference.trim(),
         client_id: Number(form.client_id),
         centrale_id: Number(form.centrale_id),
         date_debut: form.date_debut,
@@ -84,7 +81,7 @@ export default function ContratsPage() {
         : disabledWithoutContract
           ? " Le compte reste désactivé ; réactivez-le depuis sa fiche après la création du contrat."
           : "";
-      setSuccessMsg(`Contrat « ${created.reference} » créé avec succès.${statusMessage}`);
+      setSuccessMsg(`Contrat créé avec la référence ${created.reference}.${statusMessage}`);
       await reload();
     } catch (err) {
       const fields = extractFieldErrors(err);
@@ -178,23 +175,9 @@ export default function ContratsPage() {
         <form className="sg-form" onSubmit={handleCreate}>
           {submitError && <AlertBanner variant="error" message={submitError} />}
 
-          <div className="sg-field">
-            <label className="sg-label" htmlFor="ct-ref">
-              Référence du contrat *
-            </label>
-            <input
-              id="ct-ref"
-              className={`sg-input ${fieldErrors.reference ? "sg-input-error" : ""}`}
-              value={form.reference}
-              onChange={(e) => setForm({ ...form, reference: e.target.value })}
-              placeholder="Ex: C-2026-001"
-              maxLength={100}
-              required
-            />
-            {fieldErrors.reference && (
-              <span className="sg-field-error">{fieldErrors.reference}</span>
-            )}
-          </div>
+          <p className="sg-field-hint">
+            La référence du contrat sera générée automatiquement après sa création.
+          </p>
 
           <div className="sg-field">
             <label className="sg-label" htmlFor="ct-client">
@@ -210,7 +193,7 @@ export default function ContratsPage() {
               <option value="">Sélectionner un client</option>
               {data.clients.map((c) => (
                 <option key={c.id} value={String(c.id)}>
-                  {c.nom} ({c.email})
+                  {c.nom} — {c.reference} ({c.email})
                   {c.statut === "EN_ATTENTE_CONTRAT"
                     ? ` — ${fr.statutCompte.EN_ATTENTE_CONTRAT}`
                     : c.statut === "DESACTIVE"
@@ -238,7 +221,7 @@ export default function ContratsPage() {
               <option value="">Sélectionner une centrale</option>
               {data.centrales.map((c) => (
                 <option key={c.id} value={String(c.id)}>
-                  {c.nom} — {c.localisation}
+                  {c.nom} ({c.reference}) — {c.localisation}
                 </option>
               ))}
             </select>

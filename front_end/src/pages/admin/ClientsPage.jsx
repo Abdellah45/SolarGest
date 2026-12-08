@@ -111,6 +111,7 @@ export default function ClientsPage() {
 
   const columns = useMemo(
     () => [
+      { key: "reference", label: "Référence", sortable: true },
       { key: "nom", label: "Nom", sortable: true },
       { key: "email", label: "E-mail", sortable: true },
       { key: "telephone", label: "Téléphone", sortable: true, render: (r) => r.telephone || "—" },

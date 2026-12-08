@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\ListeRelevesRequest;
 use App\Http\Resources\ReleveResource;
 use App\Models\Centrale;
+use App\Models\Equipement;
 use App\Services\ReleveService;
 use Illuminate\Http\JsonResponse;
 
@@ -17,6 +18,14 @@ class ReleveController extends ApiController
         return $this->liste(
             ReleveResource::class,
             $this->releves->listerParCentrale($centrale, $request->validated('du'), $request->validated('au')),
+        );
+    }
+
+    public function parEquipement(ListeRelevesRequest $request, Equipement $equipement): JsonResponse
+    {
+        return $this->liste(
+            ReleveResource::class,
+            $this->releves->listerParEquipement($equipement, $request->validated('du'), $request->validated('au')),
         );
     }
 }

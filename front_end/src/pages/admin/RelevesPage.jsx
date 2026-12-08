@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MdNotificationsActive, MdSearch, MdTimeline } from "react-icons/md";
 import { listCentrales, listCentraleReleves } from "../../api/centrales";
+import { listEquipementReleves, listEquipements } from "../../api/equipements";
 import AlertBanner from "../../components/ui/AlertBanner";
 import DataTable from "../../components/ui/DataTable";
 import KpiCard from "../../components/ui/KpiCard";
@@ -10,10 +11,16 @@ import { formatDateTime, formatKwh, getDefaultMonthRange } from "../../utils/for
 
 export default function RelevesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialFilters] = useState(() => ({
+    centraleId: searchParams.get("centraleId") || "",
+    equipementId: searchParams.get("equipementId") || "",
+  }));
   const defaults = getDefaultMonthRange();
 
   const [centrales, setCentrales] = useState([]);
-  const [centraleId, setCentraleId] = useState(searchParams.get("centraleId") || "");
+  const [equipements, setEquipements] = useState([]);
+  const [centraleId, setCentraleId] = useState(initialFilters.centraleId);
+  const [equipementId, setEquipementId] = useState(initialFilters.equipementId);
   const [du, setDu] = useState(defaults.du);
   const [au, setAu] = useState(defaults.au);
 
@@ -23,15 +30,15 @@ export default function RelevesPage() {
   const [error, setError] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
 
-  const loadReleves = useCallback(async (targetCentraleId, fromDate, toDate) => {
-    if (!targetCentraleId || !fromDate || !toDate) return;
+  const loadReleves = useCallback(async (targetCentraleId, targetEquipementId, fromDate, toDate) => {
+    if ((!targetCentraleId && !targetEquipementId) || !fromDate || !toDate) return;
     setLoadingReleves(true);
     setError("");
     try {
-      const items = await listCentraleReleves(Number(targetCentraleId), {
-        du: fromDate,
-        au: toDate,
-      });
+      const range = { du: fromDate, au: toDate };
+      const items = targetEquipementId
+        ? await listEquipementReleves(Number(targetEquipementId), range)
+        : await listCentraleReleves(Number(targetCentraleId), range);
       setReleves(items);
       setHasSearched(true);
     } catch (err) {
@@ -43,20 +50,28 @@ export default function RelevesPage() {
 
   useEffect(() => {
     let active = true;
-    listCentrales()
-      .then((plants) => {
+    Promise.all([listCentrales(), listEquipements()])
+      .then(([plants, devices]) => {
         if (!active) return;
         setCentrales(plants);
-        const paramId = searchParams.get("centraleId");
-        const initialId =
-          paramId && plants.some((p) => String(p.id) === paramId)
+        setEquipements(devices);
+        const paramId = initialFilters.centraleId;
+        const paramEquipementId = initialFilters.equipementId;
+        const selectedEquipement = devices.find(
+          (device) => String(device.id) === paramEquipementId
+        );
+        const initialId = selectedEquipement
+          ? String(selectedEquipement.centrale.id)
+          : paramId && plants.some((p) => String(p.id) === paramId)
             ? paramId
             : plants[0]?.id
               ? String(plants[0].id)
               : "";
         if (initialId) {
           setCentraleId(initialId);
-          loadReleves(initialId, defaults.du, defaults.au);
+          const initialEquipementId = selectedEquipement ? String(selectedEquipement.id) : "";
+          setEquipementId(initialEquipementId);
+          loadReleves(initialId, initialEquipementId, defaults.du, defaults.au);
         }
       })
       .catch((err) => {
@@ -69,7 +84,15 @@ export default function RelevesPage() {
     return () => {
       active = false;
     };
-  }, [defaults.au, defaults.du, loadReleves, searchParams]);
+  }, [defaults.au, defaults.du, initialFilters, loadReleves]);
+
+  const equipementsCentrale = useMemo(
+    () =>
+      equipements.filter(
+        (equipement) => equipement.centrale.id === Number(centraleId)
+      ),
+    [equipements, centraleId]
+  );
 
   const totalProductionKwh = useMemo(
     () => releves.reduce((sum, r) => sum + (Number(r.energie_kwh) || 0), 0),
@@ -79,8 +102,9 @@ export default function RelevesPage() {
   function handleSearch(e) {
     e.preventDefault();
     if (!centraleId) return;
-    setSearchParams({ centraleId });
-    loadReleves(centraleId, du, au);
+    if (equipementId) setSearchParams({ centraleId, equipementId });
+    else setSearchParams({ centraleId });
+    loadReleves(centraleId, equipementId, du, au);
   }
 
   const columns = useMemo(
@@ -99,11 +123,11 @@ export default function RelevesPage() {
         render: (r) => r.equipement.nom,
       },
       {
-        key: "numero_serie",
-        label: "Numéro de série",
+        key: "reference",
+        label: "Référence",
         sortable: true,
-        sortValue: (r) => r.equipement.numero_serie,
-        render: (r) => r.equipement.numero_serie,
+        sortValue: (r) => r.equipement.reference,
+        render: (r) => r.equipement.reference,
       },
       {
         key: "energie_kwh",
@@ -128,7 +152,7 @@ export default function RelevesPage() {
         <AlertBanner
           variant="error"
           message={error}
-          onRetry={() => loadReleves(centraleId, du, au)}
+          onRetry={() => loadReleves(centraleId, equipementId, du, au)}
         />
       )}
 
@@ -150,7 +174,10 @@ export default function RelevesPage() {
               id="rel-centrale"
               className="sg-select"
               value={centraleId}
-              onChange={(e) => setCentraleId(e.target.value)}
+              onChange={(e) => {
+                setCentraleId(e.target.value);
+                setEquipementId("");
+              }}
               disabled={loadingInit || centrales.length === 0}
               required
             >
@@ -163,6 +190,26 @@ export default function RelevesPage() {
                   </option>
                 ))
               )}
+            </select>
+          </div>
+
+          <div className="sg-field" style={{ minWidth: 220, flex: 1 }}>
+            <label className="sg-label" htmlFor="rel-equipement">
+              Onduleur (optionnel)
+            </label>
+            <select
+              id="rel-equipement"
+              className="sg-select"
+              value={equipementId}
+              onChange={(e) => setEquipementId(e.target.value)}
+              disabled={!centraleId || equipementsCentrale.length === 0}
+            >
+              <option value="">Tous les onduleurs de la centrale</option>
+              {equipementsCentrale.map((equipement) => (
+                <option key={equipement.id} value={String(equipement.id)}>
+                  {equipement.nom} ({equipement.reference})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -215,7 +262,11 @@ export default function RelevesPage() {
             icon={MdTimeline}
             label="Production totale sur la période"
             value={releves.length > 0 ? formatKwh(totalProductionKwh) : "Aucune donnée reçue"}
-            hint="Somme des relevés des onduleurs de la centrale (RG5)"
+            hint={
+              equipementId
+                ? "Somme des relevés de cet onduleur sur la période."
+                : "Somme des relevés des onduleurs de la centrale (RG5)."
+            }
             accent="navy"
           />
           <KpiCard
@@ -236,7 +287,7 @@ export default function RelevesPage() {
             columns={columns}
             rows={releves}
             searchable
-            searchPlaceholder="Filtrer par onduleur ou numéro de série..."
+            searchPlaceholder="Filtrer par onduleur ou référence..."
             emptyTitle="Aucune donnée de production reçue sur cette période."
             emptyDescription="Aucun relevé n'a été enregistré par le simulateur pour cette centrale et cet intervalle (à distinguer d'une mesure à 0 kWh)."
           />

@@ -68,7 +68,7 @@ export default function CentralesPage() {
         seuil_production_faible_kwh: seuil,
       });
       setCreateOpen(false);
-      setSuccessMsg(`Centrale « ${created.nom} » créée avec succès.`);
+      setSuccessMsg(`Centrale « ${created.nom} » créée avec la référence ${created.reference}.`);
       await reload();
     } catch (err) {
       const fields = extractFieldErrors(err);
@@ -81,6 +81,7 @@ export default function CentralesPage() {
 
   const columns = useMemo(
     () => [
+    { key: "reference", label: "Référence", sortable: true },
       { key: "nom", label: "Nom", sortable: true },
       { key: "localisation", label: "Localisation", sortable: true },
       {

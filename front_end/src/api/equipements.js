@@ -18,3 +18,10 @@ export function updateEquipement(equipementId, payload) {
     body: payload,
   });
 }
+
+export async function listEquipementReleves(equipementId, { du, au }) {
+  const res = await apiRequest(`/equipements/${equipementId}/releves`, {
+    params: { du, au },
+  });
+  return res.data;
+}

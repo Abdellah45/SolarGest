@@ -36,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('equipements', [EquipementController::class, 'index']);
             Route::post('equipements', [EquipementController::class, 'store']);
             Route::patch('equipements/{equipement}', [EquipementController::class, 'update']);
+            Route::get('equipements/{equipement}/releves', [ReleveController::class, 'parEquipement']);
             Route::get('contrats', [ContratController::class, 'index']);
             Route::post('contrats', [ContratController::class, 'store']);
             Route::patch('contrats/{contrat}', [ContratController::class, 'update']);

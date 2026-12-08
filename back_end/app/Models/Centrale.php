@@ -14,7 +14,7 @@ class Centrale extends Model
 
     protected $table = 'centrales';
 
-    protected $fillable = ['nom', 'localisation', 'puissance_installee_kw', 'seuil_production_faible_kwh'];
+    protected $fillable = ['nom', 'localisation', 'puissance_installee_kw', 'seuil_production_faible_kwh', 'reference'];
 
     public function equipements(): HasMany
     {

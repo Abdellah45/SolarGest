@@ -12,6 +12,7 @@ class EquipementResource extends JsonResource
         return [
             'id' => $this->id,
             'nom' => $this->nom,
+            'reference' => $this->numero_serie,
             'numero_serie' => $this->numero_serie,
             'type' => $this->type->value,
             'centrale' => new CentraleResumeResource($this->centrale),

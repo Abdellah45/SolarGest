@@ -41,10 +41,16 @@ class CentraleTest extends TestCase
     {
         $this->actingAsAdmin();
 
-        $this->postJson('/api/v1/centrales', $this->payload())
+        $response = $this->postJson('/api/v1/centrales', $this->payload())
             ->assertStatus(201)
-            ->assertJson(['nom' => 'Centrale Nord', 'puissance_installee_kw' => 750.5, 'seuil_production_faible_kwh' => 40]);
-        $this->assertDatabaseHas('centrales', ['nom' => 'Centrale Nord']);
+            ->assertJson([
+                'nom' => 'Centrale Nord',
+                'puissance_installee_kw' => 750.5,
+                'seuil_production_faible_kwh' => 40,
+            ]);
+        $reference = $response->json('reference');
+        $this->assertMatchesRegularExpression('/^CTR-\d{4,}$/', $reference);
+        $this->assertDatabaseHas('centrales', ['nom' => 'Centrale Nord', 'reference' => $reference]);
     }
 
     public function test_create_validation(): void
@@ -59,11 +65,16 @@ class CentraleTest extends TestCase
     public function test_partial_update_and_errors(): void
     {
         $this->actingAsAdmin();
-        $centrale = Centrale::factory()->create(['nom' => 'Ancien']);
+        $created = $this->postJson('/api/v1/centrales', $this->payload(['nom' => 'Ancien']))
+            ->assertCreated();
+        $centraleId = $created->json('id');
+        $reference = $created->json('reference');
 
-        $this->patchJson("/api/v1/centrales/{$centrale->id}", ['nom' => 'Nouveau'])
-            ->assertOk()->assertJson(['nom' => 'Nouveau', 'id' => $centrale->id]);
-        $this->patchJson("/api/v1/centrales/{$centrale->id}", [])->assertStatus(422);
+        $this->patchJson("/api/v1/centrales/{$centraleId}", ['nom' => 'Nouveau', 'reference' => 'CTR-0000'])
+            ->assertOk()
+            ->assertJson(['nom' => 'Nouveau', 'id' => $centraleId])
+            ->assertJsonPath('reference', $reference);
+        $this->patchJson("/api/v1/centrales/{$centraleId}", [])->assertStatus(422);
         $this->patchJson('/api/v1/centrales/99999', ['nom' => 'X'])->assertStatus(404)->assertJson(['code' => 'RESSOURCE_INTROUVABLE']);
     }
 }

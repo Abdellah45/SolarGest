@@ -15,7 +15,6 @@ class StoreContratRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reference' => ['required', 'string', 'max:100', Rule::unique('contrats', 'reference')],
             'client_id' => ['required', 'integer', 'min:1', Rule::exists('users', 'id')->where('role', 'CLIENT')],
             'centrale_id' => ['required', 'integer', 'min:1', Rule::exists('centrales', 'id')],
             'date_debut' => ['required', 'date_format:Y-m-d'],
