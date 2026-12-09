@@ -89,7 +89,11 @@ export default function DashboardPage() {
         key: item.centrale_id,
         label: item.centrale_nom,
         value: item.production_kwh,
-      })),
+      })).sort((a, b) => {
+        if (a.value === null) return b.value === null ? 0 : 1;
+        if (b.value === null) return -1;
+        return b.value - a.value;
+      }),
     [dashboard]
   );
 
@@ -99,7 +103,11 @@ export default function DashboardPage() {
         key: item.centrale_id,
         label: item.centrale_nom,
         value: item.consommation_kwh,
-      })),
+      })).sort((a, b) => {
+        if (a.value === null) return b.value === null ? 0 : 1;
+        if (b.value === null) return -1;
+        return b.value - a.value;
+      }),
     [dashboard]
   );
 
@@ -217,7 +225,12 @@ export default function DashboardPage() {
       <div className="sg-grid-2">
         <div className="sg-card">
           <div className="sg-card-header">
-            <h2 className="sg-card-title">Production par centrale</h2>
+            <div>
+              <h2 className="sg-card-title">Production par centrale</h2>
+              <p style={{ margin: "4px 0 0", color: "var(--sg-text-muted)", fontSize: "0.85rem" }}>
+                Part du total de production mesurée sur la période
+              </p>
+            </div>
           </div>
           {loading && !dashboard ? (
             <p style={{ color: "var(--sg-text-muted)" }}>{fr.common.chargement}</p>
@@ -226,6 +239,7 @@ export default function DashboardPage() {
               items={productionItems}
               color="var(--sg-navy)"
               accentColor="var(--sg-amber)"
+              normalizeByTotal
               emptyLabel="Aucune production enregistrée sur cette période."
             />
           )}
@@ -233,7 +247,12 @@ export default function DashboardPage() {
 
         <div className="sg-card">
           <div className="sg-card-header">
-            <h2 className="sg-card-title">Consommation par centrale</h2>
+            <div>
+              <h2 className="sg-card-title">Consommation par centrale</h2>
+              <p style={{ margin: "4px 0 0", color: "var(--sg-text-muted)", fontSize: "0.85rem" }}>
+                Part du total de consommation enregistrée sur la période
+              </p>
+            </div>
           </div>
           {loading && !dashboard ? (
             <p style={{ color: "var(--sg-text-muted)" }}>{fr.common.chargement}</p>
@@ -242,6 +261,7 @@ export default function DashboardPage() {
               items={consumptionItems}
               color="var(--sg-amber)"
               accentColor="var(--sg-navy)"
+              normalizeByTotal
               emptyLabel="Aucune consommation enregistrée sur cette période."
             />
           )}
