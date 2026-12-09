@@ -1,0 +1,125 @@
+# SolarGest - whole application in containers.
+#   db        MySQL 8.4 (data kept in the named volume "db_data")
+#   migrate   one-shot job: migrations + seed of the first administrator, then exits
+#   app       Laravel API served by php-fpm (not reachable from outside)
+#   web       nginx: React app + forwards /api and /up to app. The ONLY published port.
+#   simulator (profile "sim")  Python simulator, started on demand
+#   test      (profile "test") runs the PHPUnit suite, started on demand
+# Every variable comes from the .env file next to this file (copy .env.example). Do not use "$" in values.
+
+name: solargest
+
+x-laravel-env: &laravel-env
+  APP_NAME: SolarGest
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?APP_KEY is empty in .env (see README)}
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  APP_FAKER_LOCALE: fr_FR
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: ${DB_DATABASE:-solargest}
+  DB_USERNAME: ${DB_USERNAME:-solargest}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is empty in .env}
+  CACHE_STORE: database
+  SESSION_DRIVER: array
+  QUEUE_CONNECTION: sync
+  FILESYSTEM_DISK: local
+  BCRYPT_ROUNDS: "12"
+  SANCTUM_EXPIRATION: ${SANCTUM_EXPIRATION:-720}
+  SIMULATEUR_API_KEY: ${SIMULATEUR_API_KEY:?SIMULATEUR_API_KEY is empty in .env}
+  ADMIN_NOM: ${ADMIN_NOM:-Administrateur}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL is empty in .env}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is empty in .env}
+
+x-app-build: &app-build
+  context: ./back_end
+  target: app
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is empty in .env}
+      MYSQL_DATABASE: ${DB_DATABASE:-solargest}
+      MYSQL_USER: ${DB_USERNAME:-solargest}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is empty in .env}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  migrate:
+    build: *app-build
+    image: solargest-app:local
+    restart: "no"
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    environment: *laravel-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: *app-build
+    image: solargest-app:local
+    restart: unless-stopped
+    environment: *laravel-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./front_end
+      target: web
+    image: solargest-web:local
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/up || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  simulator:
+    build:
+      context: ./simulator
+    image: solargest-simulator:local
+    profiles: ["sim"]
+    restart: "no"
+    environment:
+      SIMULATEUR_API_KEY: ${SIMULATEUR_API_KEY:?SIMULATEUR_API_KEY is empty in .env}
+      SIMULATEUR_API_URL: http://web/api/v1/simulateur/releves
+    depends_on:
+      web:
+        condition: service_healthy
+
+  test:
+    build:
+      context: ./back_end
+      target: test
+    image: solargest-test:local
+    profiles: ["test"]
+    restart: "no"
+    # Only a throw-away key. NEVER add DB_* variables here: a real env variable beats phpunit.xml
+    # and the tests would run against (and wipe) the MySQL database.
+    environment:
+      APP_KEY: base64:c29sYXJnZXN0LXRlc3Qta2V5LTAxMjM0NTY3ODlhYmM=
+
+volumes:
+  db_data:
